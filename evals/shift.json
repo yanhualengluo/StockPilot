@@ -1,0 +1,16 @@
+[
+ ["智能眼镜在华东能卖多少件","available","all",{"region":"华东","sku":"SKU-1016"}],
+ ["西南地区的货还有多少没到库","incoming","all",{"region":"西南"}],
+ ["按商品类目，列出北京仓的在途量","incoming","category",{"wh":"BJ"}],
+ ["统计智能穿戴在不同区域的库存总量","on_hand","region",{"category":"智能穿戴"}],
+ ["调出前看一下华北的富余量","surplus","all",{"region":"华北"}],
+ ["分仓看无线触控板还缺多少","shortage","warehouse",{"sku":"SKU-1015"}],
+ ["办公外设里哪些商品余量最高","surplus","product",{"category":"办公外设"}],
+ ["广州仓被占用的数码配件有多少","reserved","all",{"wh":"GZ","category":"数码配件"}],
+ ["按仓库汇总智能眼镜的安全库存","safety","warehouse",{"sku":"SKU-1016"}],
+ ["智能手环的实物库存一共有多少","on_hand","all",{"sku":"SKU-1009"}],
+ ["各仓库的货品短缺多少件","shortage","warehouse",{}],
+ ["按类目列出锁定总数","reserved","category",{}],
+ ["看下上海仓办公外设的安全水位","safety","all",{"wh":"SH","category":"办公外设"}],
+ ["把所有品类的可售数量分开列出来","available","category",{}]
+]

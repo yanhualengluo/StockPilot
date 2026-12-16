@@ -1,0 +1,72 @@
+name: stockpilot
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: stockpilot
+      POSTGRES_USER: stockpilot
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stockpilot -d stockpilot"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server","--appendonly","yes"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  web:
+    build:
+      context: .
+      args:
+        INSTALL_RAG: ${INSTALL_RAG:-false}
+    ports:
+      - "127.0.0.1:${PORT:-8098}:8098"
+    environment:
+      DATABASE_URL: postgresql://stockpilot:${PG_PASSWORD}@db:5432/stockpilot
+      REDIS_URL: redis://redis:6379/0
+      API_KEY: ${API_KEY:?Set API_KEY}
+      REVIEW_KEY: ${REVIEW_KEY:?Set REVIEW_KEY}
+      RETRIEVAL: ${RETRIEVAL:-bm25}
+      MODEL_HOME: /models
+      LLM_URL: ${LLM_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-stockpilot}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      MILVUS_URI: ${MILVUS_URI:-/tmp/stockpilot/policies.db}
+      TENANT_ID: ${TENANT_ID:-demo}
+      OIDC_PUBLIC_KEY_FILE: ${OIDC_PUBLIC_KEY_FILE:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-stockpilot}
+      DUAL_APPROVAL_QTY: ${DUAL_APPROVAL_QTY:-50}
+      WMS_URL: ${WMS_URL:-}
+      WMS_TOKEN: ${WMS_TOKEN:-}
+      MCP_URL: ${MCP_URL:-}
+      MCP_SIDECAR: ${MCP_SIDECAR:-0}
+      MCP_TOKEN: ${MCP_TOKEN:-}
+      MILVUS_TOKEN: ${MILVUS_TOKEN:-}
+      ES_URL: ${ES_URL:-}
+      KIBANA_URL: ${KIBANA_URL:-}
+      LOGSTASH_URL: ${LOGSTASH_URL:-}
+      STOCKPILOT_LOG: ${STOCKPILOT_LOG:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+    volumes:
+      - ./.runtime/bge-m3:/models/bge-m3:ro
+      - ./.runtime/bge-reranker-v2-m3:/models/bge-reranker-v2-m3:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+volumes:
+  postgres:
+  redis:

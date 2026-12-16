@@ -1,8 +1,8 @@
 # StockPilot · 企业级库存分析与智能调拨 Agent
 
-从缺货排行发起调查，核查多仓库存与制度，生成调拨建议。人工审批通过后再发货，签收后核对两仓库存。
+面向仓库运营人员的多仓库存分析与调拨系统。用自然语言查库存、查制度，也可以直接点选缺货商品，让库存、制度、供给和风控四个角色共同生成调拨建议。人工审批通过后发货，签收后核对两仓库存。
 
-**v0.4.0** · [版本记录](CHANGELOG.md)
+**v1.0.0** · [版本记录](CHANGELOG.md)
 
 ## 本机启动
 
@@ -18,7 +18,7 @@ uv sync --frozen --extra local --python 3.12
 
 ## 使用示例
 
-- 点选缺货排行中的杭州仓无线蓝牙耳机，查看 SKU-1001 的库存明细。
+- 在库存明细里筛选杭州仓、搜索 SKU-1001。点击缺货排行中的无线蓝牙耳机，可以直接发起调拨调查。
 - 可用库存等于在库量减去锁定量。缺货量等于安全库存扣除可用量和在途调入量，最低为零。
 - 在总览输入「杭州仓 SKU-1001 的可用库存」，继续追问「那上海仓呢？」。初始库存下分别为 18 件、282 件。
 - 通过 `LLM_URL` 和 `LLM_MODEL` 指定本机模型服务的 API 根地址及模型名。未配置时用指标模板。生成的 SQL 经过 SQLGlot 校验、只读角色、执行计划检查和超时限制，最多修正两次。
@@ -28,7 +28,7 @@ uv sync --frozen --extra local --python 3.12
 ## 调拨如何执行
 
 ```mermaid
-flowchart LR
+flowchart TD
   A[提出调拨需求] --> B{仓库和商品是否齐全}
   B -- 缺少信息 --> C[请用户补充] --> B
   B -- 齐全 --> D[核对库存与在途]
@@ -61,6 +61,41 @@ RETRIEVAL=hybrid .venv/bin/uvicorn stockpilot.api:app --host 127.0.0.1 --port 80
 ```
 
 默认在单进程下使用 Milvus Lite。如果使用独立服务，先运行 `docker compose -f ops/compose.milvus.yaml up -d`，再为应用进程设置 `MILVUS_URI=http://127.0.0.1:19537`。模型、索引和事件记录均不随源码发布。
+
+
+## Docker 部署
+
+将 `.env.example` 复制为 `.env`，分别填入随机的 `PG_PASSWORD`、`API_KEY` 和 `REVIEW_KEY`，建议使用十六进制字符串。执行 `docker compose up --build -d` 启动 Web、PostgreSQL 和 Redis，访问本机 8098 端口。与本机进程同时运行时请调整 `PORT`。模型服务和向量服务需要容器可达的地址。
+
+## 微调与本地推理
+
+使用独立 GPU 环境。按本机 CUDA 版本选择合适的 PyTorch 和 vLLM。先准备 Qwen3-4B-Instruct-2507 的 BF16 权重与分词器，放入 `.runtime/qwen-base/`。训练和部署使用相同底模。运行测试或训练时请勿设置指向业务库的连接变量。
+
+```bash
+# 没有建立 .ml 时先执行 uv venv .ml --python 3.12
+uv pip install --python .ml/bin/python torch==2.9.1 transformers==4.57.1 peft==0.17.1 accelerate==1.10.1 vllm==0.14.1 sentencepiece==0.2.2
+.venv/bin/python training/build.py
+CUDA_VISIBLE_DEVICES=0 .ml/bin/python training/fit.py
+GPU_ID=0 MODEL_PORT=18769 ./scripts/start.sh --full
+```
+
+训练脚本根据模拟的库存口径、制度问法和工具定义生成指令样本，在 PostgreSQL 中执行参考 SQL。LoRA 训练只对回答部分计算损失。启动脚本加载底模 `qwen-base` 与已有适配器 `stockpilot`。连接已启动的推理服务可执行 `LLM_URL=http://127.0.0.1:18769/v1 LLM_MODEL=stockpilot ./scripts/start.sh`。
+
+## 追踪和评测
+
+- 可选的本机观测环境需要 Docker。首次启动会下载并校验 ELK 组件。分别在独立终端启动 `scripts/langfuse.sh` 和 `scripts/elk.sh`，再以 `OBSERVABILITY=1` 启动应用。凭据由脚本随机生成并保存在本机。通过任务详情的追踪 ID 核对模型、工具和制度条款。
+- `./scripts/check_browser.sh` 在已构建的前端上执行 Playwright 测试。首次运行会安装 Chromium，系统需要满足浏览器运行依赖。
+- `evals/holdout.json` 是固定的模拟业务测试题，`evals/shift.json` 用于更换库存和问法后的复测。生成训练样本、准备检索模型并启动双模型推理服务后，可执行下列回归测试。
+
+```bash
+export LLM_URL=http://127.0.0.1:18769/v1
+TASKS_ONLY=1 .venv/bin/python evals/run.py
+.venv/bin/python evals/shift.py
+```
+
+完整评测另需独立的评审模型。将 `JUDGE_MODEL` 指向本机 Qwen3-8B-FP8，在空闲显卡上运行 `scripts/judge.sh`，再执行 `JUDGE_URL=http://127.0.0.1:18768/v1 .venv/bin/python evals/run.py`。评测脚本记录工具及参数完全匹配率、查询结果正确率、制度召回、请求延迟和吞吐。模型评分与库存约束的独立复算分别保存，分歧需人工复核。
+
+`tests/stack_flow.py` 是可选的全服务联调。需要上述两个本机推理服务、独立 Milvus、Langfuse 和 ELK。它在初审后重启应用和工具进程，复核签收、重复请求及独立仓储账本。默认单元测试无需这些服务。
 
 
 ## 回归测试

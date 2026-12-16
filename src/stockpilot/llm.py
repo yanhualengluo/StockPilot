@@ -1,0 +1,34 @@
+import json
+import os
+import re
+
+import httpx
+
+
+def complete(msgs, functions=None, model=None):
+    name = model or os.getenv("LLM_MODEL", "stockpilot")
+    payload = {
+        "model": name,
+        "messages": msgs,
+        "temperature": 0,
+        "max_tokens": 300,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    if functions:
+        payload.update(tools=functions, tool_choice="auto")
+    url = os.environ["LLM_URL"].rstrip("/") + "/chat/completions"
+    headers = {"Authorization": "Bearer " + os.getenv("LLM_API_KEY", "local")}
+    with httpx.Client(trust_env=False, timeout=60) as client:
+        response = client.post(url, headers=headers, json=payload)
+        response.raise_for_status()
+    result = response.json()
+    reply = result["choices"][0]["message"]
+    if functions:
+        calls = reply.get("tool_calls") or []
+        if len(calls) != 1:
+            raise ValueError("需要恰好一个工具调用")
+        call = calls[0]["function"]
+        return {"route": call["name"], **json.loads(call["arguments"])}
+    if not isinstance(reply.get("content"), str):
+        raise TypeError("模型没有返回 SQL 文本")
+    return re.sub(r"^```(?:sql|postgresql)?\s*|\s*```$", "", reply["content"].strip(), flags=re.IGNORECASE)

@@ -1145,3 +1145,68 @@ form .primary {
   font-size: 12px;
   user-select: all;
 }
+
+.overview-prompt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 18px;
+  border-radius: 15px;
+  border: 1px solid #cfe6db;
+  background: linear-gradient(112deg, #f8fffb, #fff 57%);
+  box-shadow: 0 2px 5px #1e6b4504;
+  margin-bottom: var(--gap);
+}
+.overview-prompt:focus-within {
+  border-color: #68b298;
+  box-shadow: 0 0 0 3px #64d5b026;
+}
+.overview-prompt > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--primary);
+}
+.overview-prompt input {
+  flex: 1;
+  background: none;
+  border: 0;
+  outline: 0;
+  padding: 0 6px;
+  height: 34px;
+}
+.overview-prompt button {
+  border-radius: 9px;
+  height: 33px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+.overview-prompt button:not(.primary) {
+  color: #386759;
+  background: #edf7f2;
+  border: none;
+}
+.overview-prompt .primary {
+  width: 34px;
+}
+@media (max-width: 700px) {
+  .overview-prompt button:not(.primary) {
+    display: none;
+  }
+  .overview-prompt {
+    padding: 7px 9px 7px 13px;
+    gap: 5px;
+  }
+  .ai-head {
+    gap: 5px;
+    padding: 10px 12px;
+  }
+}
+@media (max-width: 365px) {
+  .ai-head {
+    padding-inline: 8px;
+    gap: 2px;
+  }
+  .ai-head > button {
+    padding: 0 4px;
+  }
+}

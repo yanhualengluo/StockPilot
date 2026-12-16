@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import {
   Warehouse,
   PackageOpen,
+  ArrowRight,
   Download,
   Search,
   Boxes,
@@ -11,6 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
+  ArrowUpRight,
+  Sparkles,
 } from 'lucide-react'
 import * as ec from 'echarts/core'
 import { BarChart } from 'echarts/charts'
@@ -70,14 +73,14 @@ const state = (r: Stock) =>
         ? '库存充足'
         : '正常'
 const tone: Record<string, string> = { 待补货: 'warning', 正常: 'ok', 库存充足: 'teal', 在途覆盖: 'blue' }
-type Props = { data: Workspace; detail?: boolean }
-export function Dashboard({ data, detail }: Props) {
+type Props = { data: Workspace; ask: (q: string) => void; detail?: boolean }
+export function Dashboard({ data, ask, detail }: Props) {
   const [wh, setWh] = useState(''),
     [search, setSearch] = useState(''),
     [status, setStatus] = useState(''),
     [category, setCategory] = useState(''),
     [page, setPage] = useState(0)
-
+  const [question, setQuestion] = useState('')
   const all = data.stock
   const subset = all.filter((r) => (!wh || r.wh === wh) && (!category || r.category === category))
   const rows = subset.filter(
@@ -174,6 +177,31 @@ export function Dashboard({ data, detail }: Props) {
       </div>
       {!detail && (
         <>
+          <form
+            className="overview-prompt"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (question.trim()) ask(question.trim())
+            }}
+          >
+            <Sparkles />
+            <input
+              value={question}
+              maxLength={300}
+              aria-label="向库存助手提问"
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="向库存助手提问，例如「杭州仓哪些商品缺口最大？」"
+            />
+            <button
+              type="button"
+              onClick={() => ask(wh ? data.warehouses[wh] + '哪些商品缺口最大？' : '哪些商品缺货量最大？')}
+            >
+              查缺口
+            </button>
+            <button type="submit" disabled={!question.trim()} className="primary" aria-label="提交问题">
+              <ArrowRight />
+            </button>
+          </form>
           <div className="stats">
             {stats.map((s) => (
               <article className="panel stat" key={s.label}>
@@ -195,6 +223,9 @@ export function Dashboard({ data, detail }: Props) {
             <section className="panel">
               <div className="split">
                 <h2>各仓库存分布</h2>
+                <button className="link" onClick={() => ask('按仓库统计可用库存')}>
+                  问问助手 <ArrowUpRight />
+                </button>
               </div>
               <div className="legend">
                 <i />
@@ -291,6 +322,7 @@ export function Dashboard({ data, detail }: Props) {
                 <th>安全库存</th>
                 <th>缺口</th>
                 <th>状态</th>
+                <th>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -316,6 +348,12 @@ export function Dashboard({ data, detail }: Props) {
                   <td className={r.shortage ? 'orange' : ''}>{r.shortage || '—'}</td>
                   <td>
                     <span className={'pill ' + tone[state(r)]}>{state(r)}</span>
+                  </td>
+                  <td>
+                    <button className="link" onClick={() => ask(r.warehouse + ' ' + r.sku + ' 的可用库存')}>
+                      问数
+                      <ArrowRight />
+                    </button>
                   </td>
                 </tr>
               ))}

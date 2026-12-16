@@ -65,9 +65,14 @@ def cache():
 
 
 def init():
+    from langgraph.checkpoint.postgres import PostgresSaver
+
     with connect() as c:
         c.execute("SELECT pg_advisory_xact_lock(7624901)")
         c.execute((HERE / "schema.sql").read_text())
+        from .identity import bind
+
+        bind(c, cache())
         if not c.execute("SELECT 1 FROM sp.inventory LIMIT 1").fetchone():
             with c.cursor() as cur:
                 cur.executemany(
@@ -93,6 +98,8 @@ def init():
                 cur.executemany(
                     "INSERT INTO sp.inventory(wh,sku,on_hand,reserved,safety) VALUES (%s,%s,%s,%s,%s)", rows
                 )
+    with PostgresSaver.from_conn_string(dsn()) as saver:
+        saver.setup()
     cache().ping()
 
 
@@ -102,3 +109,8 @@ def inventory(sku=None):
             "SELECT * FROM sp.stock WHERE (%s::text IS NULL OR sku=%s) ORDER BY shortage DESC,sku,wh",
             (sku, sku),
         ).fetchall()
+
+
+def transfers():
+    with connect() as c:
+        return c.execute("SELECT * FROM sp.transfers ORDER BY created DESC LIMIT 200").fetchall()

@@ -21,3 +21,27 @@ END $$;
 GRANT stockpilot_reader TO CURRENT_USER;
 GRANT USAGE ON SCHEMA sp TO stockpilot_reader;
 GRANT SELECT ON sp.stock TO stockpilot_reader;
+CREATE TABLE IF NOT EXISTS sp.tasks(
+ id text PRIMARY KEY, session text NOT NULL, question text NOT NULL, status text NOT NULL DEFAULT 'running',
+ result jsonb NOT NULL DEFAULT '{}', created timestamptz DEFAULT now(), updated timestamptz DEFAULT now());
+CREATE INDEX IF NOT EXISTS sp_session ON sp.tasks(session,updated DESC);
+CREATE TABLE IF NOT EXISTS sp.transfers(
+ id text PRIMARY KEY, task text NOT NULL UNIQUE REFERENCES sp.tasks,
+ sku text NOT NULL REFERENCES sp.product, source text NOT NULL REFERENCES sp.warehouse,
+ target text NOT NULL REFERENCES sp.warehouse, qty integer NOT NULL CHECK(qty>0),
+ revision int NOT NULL, policy text NOT NULL, reviewer text NOT NULL,
+ status text NOT NULL CHECK(status IN ('in_transit','received')),
+ created timestamptz DEFAULT now(), received timestamptz, CHECK(source<>target));
+CREATE TABLE IF NOT EXISTS sp.events(
+ id bigserial PRIMARY KEY, transfer text REFERENCES sp.transfers, action text NOT NULL, message text NOT NULL,
+ actor text NOT NULL, created timestamptz DEFAULT now(), published boolean NOT NULL DEFAULT false,
+ UNIQUE(transfer,action));
+CREATE TABLE IF NOT EXISTS sp.notifications(
+ event_id bigint PRIMARY KEY REFERENCES sp.events, message text NOT NULL, created timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS sp.offsets(name text PRIMARY KEY, pos text NOT NULL);
+ALTER TABLE sp.tasks ADD COLUMN IF NOT EXISTS requester text;
+CREATE TABLE IF NOT EXISTS sp.instance(singleton bool PRIMARY KEY CHECK(singleton),tenant text NOT NULL);
+CREATE TABLE IF NOT EXISTS sp.approvals(task text REFERENCES sp.tasks,revision integer,stage integer,
+    actor text NOT NULL,approved bool NOT NULL,at timestamptz DEFAULT now(),PRIMARY KEY(task,revision,stage));
+CREATE TABLE IF NOT EXISTS sp.wms_sync(event_id bigint PRIMARY KEY REFERENCES sp.events, sent timestamptz,
+    attempts integer DEFAULT 0,reason text);

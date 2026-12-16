@@ -73,8 +73,8 @@ const state = (r: Stock) =>
         ? '库存充足'
         : '正常'
 const tone: Record<string, string> = { 待补货: 'warning', 正常: 'ok', 库存充足: 'teal', 在途覆盖: 'blue' }
-type Props = { data: Workspace; ask: (q: string) => void; detail?: boolean }
-export function Dashboard({ data, ask, detail }: Props) {
+type Props = { data: Workspace; plan: (r: Stock) => void; ask: (q: string) => void; detail?: boolean }
+export function Dashboard({ data, plan, ask, detail }: Props) {
   const [wh, setWh] = useState(''),
     [search, setSearch] = useState(''),
     [status, setStatus] = useState(''),
@@ -124,7 +124,10 @@ export function Dashboard({ data, ask, detail }: Props) {
     {
       label: '在途库存',
       value: sum(subset, 'incoming'),
-      info: '尚未签收入库',
+      info:
+        data.orders.filter(
+          (o) => o.status === 'in_transit' && subset.some((r) => r.wh === o.target && r.sku === o.sku),
+        ).length + ' 单待签收',
       icon: Truck,
       tone: 'violet',
     },
@@ -249,13 +252,8 @@ export function Dashboard({ data, ask, detail }: Props) {
                 {ranked.slice(0, 5).map((r, i) => (
                   <button
                     key={r.sku + r.wh}
-                    onClick={() => {
-                      setWh(r.wh)
-                      setSearch(r.sku)
-                      setStatus('')
-                      setCategory('')
-                    }}
-                    title={'查看' + r.warehouse + '筛选库存明细'}
+                    onClick={() => plan(r)}
+                    title={'为' + r.warehouse + '生成调拨建议'}
                   >
                     <b>{i + 1}</b>
                     <span>
@@ -353,8 +351,11 @@ export function Dashboard({ data, ask, detail }: Props) {
                     <span className={'pill ' + tone[state(r)]}>{state(r)}</span>
                   </td>
                   <td>
-                    <button className="link" onClick={() => ask(r.warehouse + ' ' + r.sku + ' 的可用库存')}>
-                      问数
+                    <button
+                      className="link"
+                      onClick={() => (r.shortage ? plan(r) : ask(r.warehouse + ' ' + r.sku + ' 的可用库存'))}
+                    >
+                      {r.shortage ? '调拨建议' : '问数'}
                       <ArrowRight />
                     </button>
                   </td>

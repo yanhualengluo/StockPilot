@@ -1,25 +1,106 @@
-import json
-from contextlib import asynccontextmanager
-from uuid import uuid4
+import asyncio
+import hmac
+import os
+import time
+from contextlib import asynccontextmanager, suppress
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import db
-from .planning import understand
-from .query import METRICS, query
-from .search import retrieve
+from . import db, graph, identity, operations, policy, runtime, search, streaming, wms
+from .mcp_service import sidecar
+from .observability import event
+from .query import METRICS
+
+
+def matches(got, env):
+    key = os.getenv(env)
+    return bool(key) and hmac.compare_digest(got.encode(), key.encode())
+
+
+def authorized(req: Request, x_api_key: str = Header(default="")):
+    req.state.actor = None
+    req.state.roles = set()
+    if identity.enabled():
+        who, roles = identity.principal(
+            req.headers.get("authorization", "").removeprefix("Bearer ") or x_api_key
+        )
+        if not roles.intersection({"analyst", "reviewer", "supervisor", "receiver"}):
+            raise HTTPException(403, "没有库存工作台访问权限")
+        if req.url.path.endswith(("/ask", "/ask/stream", "/clarify")) and "analyst" not in roles:
+            raise HTTPException(403, "仅分析员可提问和申请调拨")
+        req.state.actor, req.state.roles = who, roles
+    elif os.getenv("API_KEY") and not matches(x_api_key, "API_KEY"):
+        raise HTTPException(401, "需要工作台访问密钥")
+    if req.method == "POST" and not operations.permitted(req.client.host if req.client else "local"):
+        raise HTTPException(429, "请求过快，请稍后再试")
+
+
+def reviewer(req: Request, x_review_key: str = Header(default="")):
+    if identity.enabled():
+        who, roles = identity.principal(x_review_key) if x_review_key else (req.state.actor, req.state.roles)
+        needed = {"receiver"} if req.url.path.endswith("/receive") else {"reviewer", "supervisor"}
+        if not roles.intersection(needed):
+            raise HTTPException(403, "不具备审批或签收权限")
+        req.state.roles = roles
+        return who
+    if os.getenv("REVIEW_KEY"):
+        if not matches(x_review_key, "REVIEW_KEY"):
+            raise HTTPException(403, "需要审批密钥")
+        return "审批员"
+    return "本机演示员"
 
 
 @asynccontextmanager
 async def lifespan(app):
-    db.init()
-    yield
+    if os.getenv("API_KEY") and not os.getenv("REVIEW_KEY"):
+        raise RuntimeError("配置 API_KEY 时请同时设置 REVIEW_KEY")
+    await asyncio.to_thread(db.init)
+    await asyncio.to_thread(operations.rank_shortages)
+    async with sidecar():
+        task = asyncio.create_task(operations.worker())
+        try:
+            yield
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
 
 
-app = FastAPI(title="StockPilot · 库存工作台", lifespan=lifespan)
+app = FastAPI(title="StockPilot · 库存分析与智能调拨", lifespan=lifespan)
+api = APIRouter(prefix="/api", dependencies=[Depends(authorized)])
+
+
+@app.middleware("http")
+async def access(request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        event(
+            "http",
+            path=request.url.path,
+            status_code=response.status_code,
+            method=request.method,
+            elapsed_ms=round(1000 * (time.perf_counter() - start)),
+        )
+    return response
+
+
+@app.exception_handler(graph.Conflict)
+async def conflict(_, exc):
+    return JSONResponse({"detail": str(exc)}, 409)
+
+
+@app.exception_handler(LookupError)
+async def missing(_, exc):
+    return JSONResponse({"detail": str(exc)}, 404)
+
+
+@app.exception_handler(ValueError)
+async def invalid(_, exc):
+    return JSONResponse({"detail": str(exc)[:220]}, 422)
 
 
 @app.get("/", include_in_schema=False)
@@ -27,49 +108,118 @@ def home():
     return FileResponse(db.HERE / "static/index.html", headers={"Cache-Control": "no-cache"})
 
 
-@app.get("/api/workspace")
-def workspace():
-    stock = db.inventory()
-    rank = [f"{row['wh']}:{row['sku']}" for row in stock if row["shortage"]]
-    return {"stock": stock, "rank": rank[:10], "warehouses": db.WH}
-
-
-app.mount("/assets", StaticFiles(directory=db.HERE / "static/assets", check_dir=False), name="assets")
-
-
-class Ask(BaseModel):
+class Body(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class Ask(Body):
     question: str = Field(min_length=1, max_length=300)
-    session: str | None = Field(None, pattern=r"^[a-f0-9]{32}$")
+    session: str | None = Field(None, pattern="^[a-zA-Z0-9_-]{1,80}$")
 
 
-@app.post("/api/ask")
-def ask(req: Ask):
-    session = req.session or uuid4().hex
-    key = "sp:session:" + session
-    last = db.cache().get(key)
-    try:
-        plan, origin = understand(req.question, json.loads(last) if last else None)
-        if plan.route == "query":
-            data = query(req.question, plan)
-            labels = [
-                db.WH.get(x.get("bucket"), x.get("bucket", "合计")) + " " + str(x["value"] or 0) + " 件"
-                for x in data["rows"]
-            ]
-            result = {
-                "answer": METRICS[plan.metric][0] + " · " + ("，".join(labels) or "无匹配库存"),
-                "data": data,
-            }
-            db.cache().setex(key, 1800, plan.model_dump_json())
+class More(Body):
+    text: str = Field(min_length=1, max_length=60)
 
-        elif plan.route == "policy":
-            rules = retrieve(req.question)
-            hits = rules["hits"]
-            answer = hits[0]["text"] if hits else "该日期没有可用的制度版本"
-            result = {"answer": answer, "rules": rules}
 
-        else:
-            raise ValueError("仅支持查询，请使用库存工作台中的示例问题")
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    return {"session": session, "result": dict(result, plan=plan.model_dump(), origin=origin)}
+class Decision(Body):
+    revision: int = Field(ge=1, le=3)
+    approve: bool = Field(strict=True)
+
+
+@api.get("/runtime")
+async def dependencies():
+    return await runtime.check()
+
+
+@api.get("/workspace")
+def workspace():
+    with db.connect() as c:
+        c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        backlog = c.execute("SELECT count(*) AS n FROM sp.wms_sync WHERE sent IS NULL").fetchone()["n"]
+        stock = c.execute("SELECT * FROM sp.stock ORDER BY shortage DESC,sku,wh").fetchall()
+        tasks = c.execute("""SELECT id,question,status,session,updated,result->>'answer' AS answer FROM sp.tasks
+                           WHERE status IN ('approval','clarify') OR id IN
+                           (SELECT id FROM sp.tasks ORDER BY updated DESC LIMIT 100) ORDER BY updated DESC""").fetchall()
+        orders = c.execute("SELECT * FROM sp.transfers ORDER BY created DESC").fetchall()
+        notices = c.execute("SELECT * FROM sp.notifications ORDER BY event_id DESC LIMIT 50").fetchall()
+    return {
+        "stock": stock,
+        "tasks": tasks,
+        "orders": orders,
+        "notices": notices,
+        "rank": operations.top(),
+        "warehouses": db.WH,
+        "metrics": {k: v[0] for k, v in METRICS.items()},
+        "books": [policy.clauses(v) for v in policy.EDITIONS],
+        "today": policy.today(),
+        "config": {
+            "wms": wms.enabled(),
+            "backlog": backlog,
+            "review": bool(os.getenv("REVIEW_KEY")) or identity.enabled(),
+            "tenant": identity.tenant(),
+            "oidc": identity.enabled(),
+            "threshold": int(os.getenv("DUAL_APPROVAL_QTY", "50")),
+            "search": search.mode(),
+            "vector": search.backend(),
+            "model": os.getenv("LLM_MODEL", "stockpilot") if os.getenv("LLM_URL") else None,
+        },
+    }
+
+
+@api.post("/ask")
+async def ask(
+    req: Request, body: Ask, idempotency_key: str | None = Header(None, pattern="^[A-Za-z0-9_-]{1,96}$")
+):
+    return await graph.run(
+        job=idempotency_key, question=body.question, session=body.session, requester=req.state.actor
+    )
+
+
+@api.post("/ask/stream")
+async def ask_stream(
+    req: Request, body: Ask, idempotency_key: str | None = Header(None, pattern="^[a-zA-Z0-9_-]{1,96}$")
+):
+    return streaming.stream(body.question, body.session, req.state.actor, idempotency_key)
+
+
+@api.get("/tasks/{job}")
+def read(job: str):
+    return graph.read_task(job)
+
+
+@api.post("/tasks/{job}/clarify")
+async def clarify(req: Request, job: str, body: More):
+    return await graph.run(job=job, action=body.model_dump(), requester=req.state.actor)
+
+
+@api.post("/tasks/{job}/decision")
+async def decide(req: Request, job: str, body: Decision, actor: str = Depends(reviewer)):
+    return await graph.run(
+        job=job, action={**body.model_dump(), "actor": actor, "roles": sorted(req.state.roles)}
+    )
+
+
+@api.post("/transfers/{code}/receive")
+def receive(code: str, actor: str = Depends(reviewer)):
+    result = operations.receive(code, actor)
+    operations.rank_shortages()
+    return result
+
+
+@api.get("/wms/reconciliation")
+def reconciliation():
+    return wms.reconcile()
+
+
+@api.post("/wms/import")
+def synchronize(req: Request, actor: str = Depends(reviewer)):
+    if identity.enabled() and "supervisor" not in req.state.roles:
+        raise HTTPException(403, "仅主管可以导入库存")
+    result = wms.reconcile(True)
+    operations.rank_shortages()
+    event("wms", operation="pull", items=result["applied"])
+    return result
+
+
+app.include_router(api)
+app.mount("/assets", StaticFiles(directory=db.HERE / "static/assets", check_dir=False), name="assets")

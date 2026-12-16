@@ -1,0 +1,161 @@
+"""Optional real browser test. Run separately with Playwright and Chromium installed."""
+
+import os
+import socket
+import threading
+from time import monotonic, sleep
+
+import pytest
+import uvicorn
+from playwright.sync_api import expect, sync_playwright
+
+
+@pytest.fixture
+def workbench(monkeypatch, warehouse_service):
+    if port := os.getenv("BROWSER_VLLM_PORT"):
+        monkeypatch.setenv("LLM_URL", f"http://127.0.0.1:{int(port)}/v1")
+        monkeypatch.setenv("LLM_MODEL", "stockpilot")
+        monkeypatch.setenv("RETRIEVAL", "hybrid")
+    if milvus := os.getenv("BROWSER_MILVUS_PORT"):
+        monkeypatch.setenv("MILVUS_URI", f"http://127.0.0.1:{int(milvus)}")
+        monkeypatch.setenv("MCP_SIDECAR", "1")
+        monkeypatch.setenv("RETRIEVAL", "hybrid")
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        server = uvicorn.Server(uvicorn.Config("stockpilot.api:app", log_level="warning"))
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        thread.start()
+        try:
+            deadline = monotonic() + 30
+            while not server.started:
+                if not thread.is_alive() or monotonic() > deadline:
+                    pytest.fail("FastAPI 启动失败")
+                sleep(0.05)
+            yield f"http://127.0.0.1:{listener.getsockname()[1]}/"
+        finally:
+            server.should_exit = True
+            thread.join(timeout=15)
+
+
+def test_ui(workbench, warehouse_service):
+    import sqlite3
+
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        p = b.new_page(viewport={"width": 1440, "height": 1050})
+        errors = []
+        p.on("pageerror", lambda e: errors.append(str(e)))
+        p.on("response", lambda r: errors.append(r.status) if r.status >= 400 else None)
+        full = bool(os.getenv("BROWSER_VLLM_PORT"))
+        p.set_default_timeout(90000 if full else 8000)
+        p.goto(workbench)
+
+        def button(name):
+            p.get_by_role("button", name=name, exact=True).first.click()
+
+        def ask(q):
+            p.locator("textarea").fill(q)
+            p.locator("textarea").press("Enter")
+
+        def contains(t):
+            expect(p.locator(".summary")).to_contain_text(t, timeout=90000 if full else 9000)
+
+        p.get_by_label("仓库", exact=True).select_option("HZ")
+        p.get_by_label("搜索库存").fill("1001")
+        expect(p.locator("tbody tr")).to_have_count(1)
+        with p.expect_download() as dl:
+            button("导出 CSV")
+        assert dl.value.suggested_filename.endswith(".csv")
+        button("调拨建议")
+        contains("100 件")
+        p.screenshot(path=".runtime/approval-full.png" if full else ".runtime/approval.png")
+        if full:
+            state = p.request.get(workbench + "api/workspace").json()
+            task = p.request.get(workbench + "api/tasks/" + state["tasks"][0]["id"]).json()
+            assert task["result"]["rules"]["mode"] == "hybrid"
+            assert task["result"]["origin"].startswith("Qwen3")
+
+        p.locator(".ai-cites button").first.click()
+        expect(p.locator(".ai-highlight")).to_be_visible()
+        p.get_by_role("button", name="执行过程").click()
+        expect(p.locator(".ai-inspect ol")).to_contain_text("风险复核")
+        p.reload()
+        button("审批并发货")
+        button("确认发货")
+        contains("已发货")
+        button("调拨中心")
+        button("确认签收")
+        button("确认入库")
+        expect(p.locator("tbody tr").first).to_contain_text("已签收")
+        button("智能问数")
+        ask("杭州仓 SKU-1001 的可用量")
+        contains("118 件")
+        p.locator("summary").first.click()
+        expect(p.locator("pre").first).to_contain_text("SELECT")
+        button("结果表格")
+        expect(p.locator(".ai-query tbody")).to_contain_text("118")
+        with p.expect_download() as report:
+            button("导出问数结果")
+        assert report.value.suggested_filename.endswith(".csv")
+        button("条形图")
+        ask("那上海仓呢？")
+        contains("182 件")
+        expect(p.locator(".ai-past")).to_contain_text("118 件")
+        p.keyboard.press("Control+k")
+        p.get_by_placeholder("搜索问题、商品或仓库").fill("的可用量")
+        p.locator(".ai-find>button").first.click()
+        contains("118 件")
+        button("新会话")
+        p.get_by_label("插入仓库").select_option(label="北京仓")
+        p.get_by_label("插入商品").select_option("SKU-1003")
+        assert "北京仓 SKU-1003" in p.locator("textarea").input_value()
+        button("制度知识库")
+        button("v1.0")
+        button("询问此版本调拨上限")
+        contains("60 件")
+        button("新会话")
+        ask("帮我调拨")
+        contains("补充")
+        ask("杭州仓 SKU-1001")
+        contains("2 件")
+        button("驳回")
+        button("确认驳回")
+        contains("未变动")
+        p.set_viewport_size({"width": 390, "height": 844})
+        for key, name in [
+            ("home", "库存总览"),
+            ("inventory", "库存明细"),
+            ("transfers", "调拨中心"),
+            ("assistant", "智能助手"),
+            ("policies", "制度知识库"),
+            ("history", "任务记录"),
+        ]:
+            p.goto(workbench + "#" + key)
+            expect(p.locator("h1")).to_have_text(name)
+            assert p.evaluate("document.documentElement.scrollWidth") <= 390, name
+        p.goto(workbench + "#home")
+        p.get_by_label("向库存助手提问").fill("按仓库统计可用库存")
+        button("提交问题")
+        expect(p.locator(".ai-bars>div")).to_have_count(5, timeout=90000 if full else 9000)
+        button("任务详情")
+        expect(p.locator(".ai-inspect")).to_be_visible()
+        assert p.evaluate("document.documentElement.scrollWidth") <= 390
+        button("收起详情")
+        p.set_viewport_size({"width": 1440, "height": 1050})
+        p.get_by_title("运行配置").click()
+        expect(p.locator(".service-line.ok").first).to_be_visible()
+        expect(p.locator(".service-line.error")).to_have_count(0)
+        if os.getenv("BROWSER_MILVUS_PORT"):
+            expect(p.locator(".services")).to_contain_text("Milvus Standalone")
+            expect(p.locator(".services")).to_contain_text("Streamable HTTP")
+        button("核对仓储台账")
+        expect(p.get_by_text("核对 80 条库存，差异 0 条", exact=True)).to_be_visible()
+        with sqlite3.connect(warehouse_service) as c:
+            assert c.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 2
+            assert dict(
+                c.execute(
+                    "SELECT wh,on_hand-reserved FROM inventory WHERE sku='SKU-1001' AND wh IN ('HZ','SH')"
+                )
+            ) == {"HZ": 118, "SH": 182}
+        assert not errors
+        b.close()

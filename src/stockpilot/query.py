@@ -24,6 +24,8 @@ GROUPS = {"all": "合计", "warehouse": "按仓库", "product": "按商品", "ca
 ROUTES = {
     "query": "查询库存指标和排名",
     "policy": "查制度、审批流程和口径",
+    "transfer": "为缺货仓申请调拨建议",
+    "status": "查看调拨单状态",
 }
 
 
@@ -65,7 +67,7 @@ def functions():
 
 def messages(q):
     system = "选择一个库存工具。指标 " + "，".join(k + "=" + v[0] for k, v in METRICS.items())
-    system += "。group 指分组字段，指定单仓不代表按仓分组，默认 all。"
+    system += "。group 指分组字段，指定单仓不代表按仓分组，默认 all。调拨工具只提建议。"
     return [{"role": "system", "content": system}, {"role": "user", "content": q}]
 
 

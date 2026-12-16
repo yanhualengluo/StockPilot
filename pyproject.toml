@@ -4,13 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stockpilot"
-version = "0.3.0"
+version = "0.4.0"
 description = "库存分析与跨仓调拨 Agent"
 requires-python = ">=3.11,<3.13"
 dependencies = [
- "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "httpx>=0.28,<0.29",
- "psycopg[binary]>=3.2,<4", "redis>=5,<7", "pydantic>=2.10,<3",
- "sqlglot>=30,<31", "rank-bm25>=0.2.2",
+ "pyjwt[crypto]>=2.10,<3",
+ "psycopg[binary,pool]>=3.2,<4", "fastapi>=0.115,<1", "uvicorn>=0.34,<1",
+ "langchain>=1,<2", "langgraph>=1,<2", "langgraph-checkpoint-postgres>=3,<4",
+ "pydantic>=2.10,<3", "mcp>=1.16,<2", "sqlglot>=30,<31",
+ "httpx>=0.28,<0.29", "redis>=5,<7", "rank-bm25>=0.2.2",
 ]
 [project.optional-dependencies]
 local = ["pgserver==0.1.4", "redislite>=6.2", "setuptools<81"]

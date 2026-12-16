@@ -4,7 +4,10 @@ import re
 
 import httpx
 
+from .observability import generation, traced
 
+
+@traced("qwen", "generation")
 def complete(msgs, functions=None, model=None):
     name = model or os.getenv("LLM_MODEL", "stockpilot")
     payload = {
@@ -22,6 +25,7 @@ def complete(msgs, functions=None, model=None):
         response = client.post(url, headers=headers, json=payload)
         response.raise_for_status()
     result = response.json()
+    generation(name, result.get("usage", {}))
     reply = result["choices"][0]["message"]
     if functions:
         calls = reply.get("tool_calls") or []

@@ -66,3 +66,19 @@ def test_guard(sql):
 
     with pytest.raises((ValueError, sqlglot.errors.SqlglotError)):
         query.guard(sql, query.Plan(route="query"))
+
+
+def test_versions():
+    from stockpilot import search
+
+    old = search.retrieve("2025年单次调拨上限是多少")
+    assert old["hits"][0]["limit"] == 60
+    now = search.retrieve("2025年单次调拨上限是多少", True)
+    assert now["hits"][0]["limit"] == 100
+    assert search.retrieve("2020年单次调拨上限")["hits"] == []
+
+
+def test_policy_question(client):
+    body = client.post("/api/ask", json={"question": "2025年单次调拨上限是多少"}).raise_for_status().json()
+    assert "60 件" in body["result"]["answer"]
+    assert body["result"]["rules"]["hits"][0]["version"] == "1.0"

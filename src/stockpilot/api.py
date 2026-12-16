@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import db
 from .planning import understand
 from .query import METRICS, query
+from .search import retrieve
 
 
 @asynccontextmanager
@@ -60,6 +61,12 @@ def ask(req: Ask):
                 "data": data,
             }
             db.cache().setex(key, 1800, plan.model_dump_json())
+
+        elif plan.route == "policy":
+            rules = retrieve(req.question)
+            hits = rules["hits"]
+            answer = hits[0]["text"] if hits else "该日期没有可用的制度版本"
+            result = {"answer": answer, "rules": rules}
 
         else:
             raise ValueError("仅支持查询，请使用库存工作台中的示例问题")

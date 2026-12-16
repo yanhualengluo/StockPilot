@@ -1,0 +1,27 @@
+name: stockpilot-vector
+services:
+  milvus:
+    image: docker.io/milvusdb/milvus:v2.5.16
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      ETCD_CONFIG_PATH: /milvus/configs/stockpilot-etcd.yaml
+      COMMON_STORAGETYPE: local
+      GOMAXPROCS: "3"
+      OMP_NUM_THREADS: "2"
+      LOG_LEVEL: warn
+    ports:
+      - "127.0.0.1:${MILVUS_PORT:-19537}:19530"
+      - "127.0.0.1:${MILVUS_HEALTH_PORT:-19098}:9091"
+    volumes:
+      - ./etcd.yaml:/milvus/configs/stockpilot-etcd.yaml:ro
+      - vector-data:/var/lib/milvus
+    healthcheck:
+      test: ["CMD","curl","-fsS","http://127.0.0.1:9091/healthz"]
+      interval: 12s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+volumes:
+  vector-data: {}

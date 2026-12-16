@@ -198,6 +198,9 @@ export function Dashboard({ data, ask, detail }: Props) {
             >
               查缺口
             </button>
+            <button type="button" onClick={() => ask('单次调拨上限是多少？')}>
+              查制度
+            </button>
             <button type="submit" disabled={!question.trim()} className="primary" aria-label="提交问题">
               <ArrowRight />
             </button>

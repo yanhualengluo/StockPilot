@@ -23,6 +23,7 @@ METRICS = {
 GROUPS = {"all": "合计", "warehouse": "按仓库", "product": "按商品", "category": "按品类", "region": "按区域"}
 ROUTES = {
     "query": "查询库存指标和排名",
+    "policy": "查制度、审批流程和口径",
 }
 
 

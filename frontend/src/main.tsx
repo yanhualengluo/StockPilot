@@ -7,6 +7,7 @@ import './style.css'
 type Answer = {
   answer: string
   data?: { sql: string; params: string[] }
+  rules?: { hits: { id: string; text: string }[] }
 }
 function App() {
   const [data, setData] = useState<Workspace>()
@@ -74,6 +75,12 @@ function App() {
               {reply.data.params.join(' · ')}
             </details>
           )}
+          {reply?.rules?.hits.map((r) => (
+            <details key={r.id}>
+              <summary>{r.id}</summary>
+              {r.text}
+            </details>
+          ))}
         </section>
       )}
       <Dashboard ask={ask} key={String(detail)} data={data} detail={detail} />

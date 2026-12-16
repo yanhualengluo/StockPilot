@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stockpilot"
+version = "0.1.0"
+description = "库存分析与跨仓调拨 Agent"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+ "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "httpx>=0.28,<0.29",
+ "psycopg[binary]>=3.2,<4", "redis>=5,<7", "pydantic>=2.10,<3",
+]
+[project.optional-dependencies]
+local = ["pgserver==0.1.4", "redislite>=6.2", "setuptools<81"]
+[dependency-groups]
+dev = ["pytest>=8","ruff>=0.12"]
+[tool.setuptools.package-data]
+stockpilot = ["*.sql","*.json","static/*","static/assets/*"]
+[tool.ruff]
+line-length = 110
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

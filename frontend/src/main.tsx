@@ -439,7 +439,7 @@ function App() {
                     ? '岗位授权 · ' + data.config.threshold + ' 件起双审'
                     : data.config.review
                       ? '需要审批密钥'
-                      : '本机单用户演示'}
+                      : '本机单用户模式'}
                 </p>
                 <p>工作区　{data.config.tenant}</p>
                 {data.config.wms && (

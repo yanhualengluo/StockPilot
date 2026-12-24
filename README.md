@@ -1,10 +1,14 @@
-# StockPilot · 企业级库存分析与智能调拨 Agent
+# StockPilot · 库存分析与智能调拨
 
-面向仓库运营人员的多仓库存分析与调拨系统。用自然语言查库存、查制度，也可以直接点选缺货商品，让库存、制度、供给和风控四个角色共同生成调拨建议。人工审批通过后发货，签收后核对两仓库存。
+StockPilot 支持多仓库存查询、制度检索和跨仓调拨。用户可以用自然语言查询缺货情况，查看调出仓、建议数量和对应条款。审批通过后，系统记录发货、在途和签收状态，并与仓储账本对账。
+
+- **库存查询**　FastAPI 接收请求，后端解析仓库、商品和指标，校验 SQL 后在 PostgreSQL 中执行只读查询。
+- **调拨流程**　LangGraph 并行查询库存和制度，再根据安全库存、在途数量和单笔限额计算方案。审批时重新检查库存版本。
+- **模型训练**　支持 Qwen3 LoRA 微调、规划器监督训练、终局 GRPO 和分阶段训练。
 
 **v1.1.0** · [版本记录](CHANGELOG.md)
 
-## 本机启动
+## 快速启动
 
 使用 Linux、Python 3.12、uv 和 Node.js 22.12 以上版本。在项目根目录运行以下命令。
 
@@ -14,7 +18,7 @@ uv sync --frozen --extra local --python 3.12
 .venv/bin/uvicorn stockpilot.api:app --host 127.0.0.1 --port 8098
 ```
 
-打开[库存工作台](http://127.0.0.1:8098/)或[接口文档](http://127.0.0.1:8098/docs)。应用默认在 `.runtime/` 中启动独立的 PostgreSQL 和 Redis，首次运行按代码生成 5 个仓库、16 个 SKU 的模拟库存。请使用独立空库，本地演示仅绑定回环地址。
+打开[库存工作台](http://127.0.0.1:8098/)或[接口文档](http://127.0.0.1:8098/docs)。应用默认在 `.runtime/` 中启动独立的 PostgreSQL 和 Redis，首次运行按代码生成 5 个仓库、16 个 SKU 的模拟库存。请使用独立空库，服务默认绑定本机回环地址。
 
 ## 使用示例
 
@@ -25,7 +29,7 @@ uv sync --frozen --extra local --python 3.12
 - 分别询问「2025 年调拨单上限是多少」和「2026 年调拨单上限是多少」，核对两版制度的 60 件与 100 件上限。
 - 输入「给杭州仓 SKU-1001 生成调拨建议」。初始缺口为 102 件，上海仓扣除安全库存和缓冲后可调 152 件，现行单笔上限为 100 件。审核建议后发货，杭州仓先增加 100 件在途，签收后可用量从 18 件变成 118 件。
 
-## 调拨如何执行
+## 调拨流程
 
 ```mermaid
 flowchart TD
@@ -44,8 +48,8 @@ flowchart TD
 - **调查**　LangGraph 并行调度库存和制度调查，供给角色选择调出仓，风控角色根据安全库存、在途、调拨上限和证据完整性复核。缺失必要条款时暂停制单。
 - **权限**　MCP 仅提供库存聚合、快照、制度检索和调拨状态查询。用 `MCP_SIDECAR=1` 启动独立工具进程。审批、发货和签收走 FastAPI 的授权接口。服务通过 `POST /api/ask/stream` 返回执行事件。
 - **一致性**　PostgreSQL 保存任务检查点和审批记录。发货时锁定两仓记录并重新校验版本，变更后须重新审批。Redis 承担会话缓存、限流、缺货排行和通知。重试同一请求时复用 `Idempotency-Key`。
-- **身份**　默认使用单用户模拟环境。可配置独立的 `API_KEY` 和 `REVIEW_KEY`。对接签名令牌时设置 `OIDC_PUBLIC_KEY_FILE`、`OIDC_ISSUER`、`OIDC_AUDIENCE` 与 `TENANT_ID`，由 analyst 申请、reviewer 初审、supervisor 复核、receiver 签收。分级审批阈值由 `DUAL_APPROVAL_QTY` 配置。每个组织使用独立实例、数据库和 Redis 逻辑库。
-- **独立账本**　可在本机单独运行 `.venv/bin/python -m scripts.wms_demo`。首次按演示库存建立模拟仓储账本。在启动应用的终端执行 `set -a && source .runtime/wms-client.env && set +a` 后再启动应用。仅用于本机联调。
+- **身份**　默认使用本机单用户模式。可配置独立的 `API_KEY` 和 `REVIEW_KEY`。对接签名令牌时设置 `OIDC_PUBLIC_KEY_FILE`、`OIDC_ISSUER`、`OIDC_AUDIENCE` 与 `TENANT_ID`，由 analyst 申请、reviewer 初审、supervisor 复核、receiver 签收。分级审批阈值由 `DUAL_APPROVAL_QTY` 配置。每个组织使用独立实例、数据库和 Redis 逻辑库。
+- **独立账本**　可在本机单独运行 `.venv/bin/python -m scripts.wms_demo`。首次启动时使用初始库存建立独立的模拟仓储账本。在启动应用的终端执行 `set -a && source .runtime/wms-client.env && set +a` 后再启动应用。仅用于本机联调。
 
 
 ## 制度检索
@@ -83,9 +87,9 @@ GPU_ID=0 MODEL_PORT=18769 ./scripts/start.sh --full
 
 ## Agentic RL 后训练
 
-[训练入口](training)支持规划器 SFT、终局 GRPO 和分阶段持续训练。[数据合成](src/stockpilot/synthesis)生成模拟任务，[策略模块](src/stockpilot/rl)负责交互与奖励计算。GPU 环境依赖见 [requirements-rl.txt](training/requirements-rl.txt)。运行 `bash scripts/train_local.sh --help` 查看参数。训练所需的底模、父适配器和本地轨迹需另行准备。
+[数据合成](src/stockpilot/synthesis)生成库存和调拨任务。[策略模块](src/stockpilot/rl)负责环境交互、动作校验和奖励计算。[训练脚本](training)支持规划器 SFT、终局 GRPO 和分阶段训练。
 
-[三种子验证](results/focus/p0-confirm-summary.json)固定规划器，仅训练调拨策略头。384 道模拟任务中，原策略、终局 GRPO 和行为克隆的平均成功率分别为 79.69%、93.75% 和 94.79%。[持续训练开发集对照](results/focus/p1-p2-dev.json)中，启用治理机制相对静态方案的增量为 0 个百分点。
+GPU 环境依赖见 [requirements-rl.txt](training/requirements-rl.txt)。准备底模、父适配器和训练数据后，可运行 `bash scripts/train_local.sh --help` 查看参数。实验配置和结果见[评测记录](results/)。
 
 ## 追踪和评测
 
@@ -111,4 +115,4 @@ uv sync --frozen --extra local --extra synthesis --python 3.12
 .venv/bin/python -m pytest -q
 ```
 
-测试使用临时数据库。演示仓库的库存、会话与运行日志均留在本机。
+测试使用临时数据库。工作台的库存、会话与运行日志保存在本机。

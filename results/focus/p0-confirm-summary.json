@@ -1,0 +1,1391 @@
+{
+  "execution": {
+    "device": "NVIDIA GeForce RTX 5090",
+    "launch": "1620557b86932dd781c19b584ab83868fa300760c216806142f8a71a7ed3c007",
+    "ledger": "115d219d27f701d23a3d3099e2e6ad85ce14662161995a8a297c73935fbbd51b",
+    "torch": "2.9.0+cu128",
+    "visible": "2",
+    "vllm": "0.12.0"
+  },
+  "first_plan_change": {
+    "bc.16843": {
+      "all": {
+        "accepted to accepted": 33,
+        "deadline_exceeded to deadline_exceeded": 1,
+        "event to event": 10,
+        "identical": 339,
+        "inventory_calculation_mismatch to inventory_calculation_mismatch": 1
+      },
+      "regressed": {},
+      "rescued": {
+        "deadline_exceeded to deadline_exceeded": 1
+      }
+    },
+    "bc.27331": {
+      "all": {
+        "accepted to accepted": 3,
+        "accepted to multiple_sources_required": 18,
+        "deadline_exceeded to multiple_sources_required": 2,
+        "event to event": 5,
+        "identical": 351,
+        "insufficient_capacity to multiple_sources_required": 5
+      },
+      "regressed": {
+        "accepted to multiple_sources_required": 11,
+        "event to event": 2
+      },
+      "rescued": {}
+    },
+    "bc.31847": {
+      "all": {
+        "accepted to accepted": 6,
+        "identical": 376,
+        "insufficient_capacity to deadline_exceeded": 1,
+        "insufficient_capacity to insufficient_capacity": 1
+      },
+      "regressed": {},
+      "rescued": {}
+    },
+    "keep.16843": {
+      "all": {
+        "accepted to accepted": 91,
+        "deadline_exceeded to accepted": 8,
+        "event to event": 44,
+        "identical": 180,
+        "insufficient_capacity to accepted": 56,
+        "insufficient_capacity to deadline_exceeded": 1,
+        "insufficient_capacity to insufficient_capacity": 1,
+        "inventory_calculation_mismatch to inventory_calculation_mismatch": 3
+      },
+      "regressed": {
+        "accepted to accepted": 1
+      },
+      "rescued": {
+        "accepted to accepted": 14,
+        "deadline_exceeded to accepted": 4,
+        "event to event": 15,
+        "insufficient_capacity to accepted": 27
+      }
+    },
+    "keep.27331": {
+      "all": {
+        "accepted to accepted": 88,
+        "accepted to multiple_sources_required": 4,
+        "deadline_exceeded to accepted": 6,
+        "deadline_exceeded to multiple_sources_required": 2,
+        "event to event": 44,
+        "identical": 180,
+        "insufficient_capacity to accepted": 50,
+        "insufficient_capacity to multiple_sources_required": 8,
+        "inventory_calculation_mismatch to inventory_calculation_mismatch": 2
+      },
+      "regressed": {
+        "accepted to accepted": 2,
+        "event to event": 2,
+        "insufficient_capacity to multiple_sources_required": 1
+      },
+      "rescued": {
+        "accepted to accepted": 11,
+        "deadline_exceeded to accepted": 3,
+        "deadline_exceeded to multiple_sources_required": 1,
+        "event to event": 11,
+        "insufficient_capacity to accepted": 23,
+        "insufficient_capacity to multiple_sources_required": 1
+      }
+    },
+    "keep.31847": {
+      "all": {
+        "accepted to accepted": 91,
+        "deadline_exceeded to accepted": 8,
+        "event to event": 44,
+        "identical": 181,
+        "insufficient_capacity to accepted": 56,
+        "insufficient_capacity to deadline_exceeded": 1,
+        "insufficient_capacity to insufficient_capacity": 1,
+        "inventory_calculation_mismatch to inventory_calculation_mismatch": 2
+      },
+      "regressed": {
+        "accepted to accepted": 1,
+        "insufficient_capacity to deadline_exceeded": 1
+      },
+      "rescued": {
+        "accepted to accepted": 14,
+        "deadline_exceeded to accepted": 4,
+        "event to event": 15,
+        "insufficient_capacity to accepted": 27
+      }
+    }
+  },
+  "identity_checks": 1152,
+  "native": {
+    "all_seed_signs_positive": true,
+    "comparisons": {
+      "bc_vs_bare": {
+        "ci95_pp": [
+          11.71875,
+          18.489583333333332
+        ],
+        "crossed_ci95_pp": [
+          11.71875,
+          18.489583333333332
+        ],
+        "gates": [
+          {
+            "forgetting": 0.00411522633744856,
+            "history_ok": true,
+            "old_lost": 1,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.014724750076312585,
+              0.17737830714944844,
+              0.23427490863605885
+            ]
+          },
+          {
+            "forgetting": 0.00411522633744856,
+            "history_ok": true,
+            "old_lost": 1,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.014724750076312585,
+              0.17737830714944844,
+              0.23427490863605885
+            ]
+          },
+          {
+            "forgetting": 0.00411522633744856,
+            "history_ok": true,
+            "old_lost": 1,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.014724750076312585,
+              0.17737830714944844,
+              0.23427490863605885
+            ]
+          }
+        ],
+        "losses": [
+          2,
+          2,
+          2
+        ],
+        "net_by_seed": [
+          58,
+          58,
+          58
+        ],
+        "net_by_stage": [
+          [
+            0,
+            1,
+            31,
+            26
+          ],
+          [
+            0,
+            1,
+            31,
+            26
+          ],
+          [
+            0,
+            1,
+            31,
+            26
+          ]
+        ],
+        "net_pp": 15.104166666666666,
+        "wins": [
+          60,
+          60,
+          60
+        ]
+      },
+      "bc_vs_keep": {
+        "ci95_pp": [
+          11.71875,
+          18.489583333333332
+        ],
+        "crossed_ci95_pp": [
+          11.71875,
+          18.489583333333332
+        ],
+        "gates": [
+          {
+            "forgetting": 0.00411522633744856,
+            "history_ok": true,
+            "old_lost": 1,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.014724750076312585,
+              0.17737830714944844,
+              0.23427490863605885
+            ]
+          },
+          {
+            "forgetting": 0.00411522633744856,
+            "history_ok": true,
+            "old_lost": 1,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.014724750076312585,
+              0.17737830714944844,
+              0.23427490863605885
+            ]
+          },
+          {
+            "forgetting": 0.00411522633744856,
+            "history_ok": true,
+            "old_lost": 1,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.014724750076312585,
+              0.17737830714944844,
+              0.23427490863605885
+            ]
+          }
+        ],
+        "losses": [
+          2,
+          2,
+          2
+        ],
+        "net_by_seed": [
+          58,
+          58,
+          58
+        ],
+        "net_by_stage": [
+          [
+            0,
+            1,
+            31,
+            26
+          ],
+          [
+            0,
+            1,
+            31,
+            26
+          ],
+          [
+            0,
+            1,
+            31,
+            26
+          ]
+        ],
+        "net_pp": 15.104166666666666,
+        "wins": [
+          60,
+          60,
+          60
+        ]
+      },
+      "keep_vs_bare": {
+        "ci95_pp": [
+          0.0,
+          0.0
+        ],
+        "crossed_ci95_pp": [
+          0.0,
+          0.0
+        ],
+        "gates": [
+          {
+            "forgetting": 0.0,
+            "history_ok": true,
+            "old_lost": 0,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "forgetting": 0.0,
+            "history_ok": true,
+            "old_lost": 0,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "forgetting": 0.0,
+            "history_ok": true,
+            "old_lost": 0,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ],
+        "losses": [
+          0,
+          0,
+          0
+        ],
+        "net_by_seed": [
+          0,
+          0,
+          0
+        ],
+        "net_by_stage": [
+          [
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "net_pp": 0.0,
+        "wins": [
+          0,
+          0,
+          0
+        ]
+      },
+      "rl_vs_bare": {
+        "ci95_pp": [
+          10.850694444444443,
+          17.447916666666668
+        ],
+        "crossed_ci95_pp": [
+          10.243055555555555,
+          17.96875
+        ],
+        "gates": [
+          {
+            "forgetting": 0.0,
+            "history_ok": true,
+            "old_lost": 0,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.014724750076312585,
+              0.18657850726482694,
+              0.23421489458654307
+            ]
+          },
+          {
+            "forgetting": 0.00411522633744856,
+            "history_ok": true,
+            "old_lost": 1,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.014724750076312585,
+              0.15586850249390205,
+              0.14114024556790253
+            ]
+          },
+          {
+            "forgetting": 0.00411522633744856,
+            "history_ok": true,
+            "old_lost": 1,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.014724750076312585,
+              0.17747481947157548,
+              0.23390417657587367
+            ]
+          }
+        ],
+        "losses": [
+          1,
+          5,
+          2
+        ],
+        "net_by_seed": [
+          59,
+          45,
+          58
+        ],
+        "net_by_stage": [
+          [
+            0,
+            1,
+            32,
+            26
+          ],
+          [
+            0,
+            1,
+            28,
+            16
+          ],
+          [
+            0,
+            1,
+            31,
+            26
+          ]
+        ],
+        "net_pp": 14.0625,
+        "wins": [
+          60,
+          50,
+          60
+        ]
+      },
+      "rl_vs_bc": {
+        "ci95_pp": [
+          -1.6493055555555556,
+          -0.43402777777777773
+        ],
+        "crossed_ci95_pp": [
+          -3.3854166666666665,
+          0.3472222222222222
+        ],
+        "gates": [
+          {
+            "forgetting": 0.0,
+            "history_ok": true,
+            "old_lost": 0,
+            "old_solved": 275,
+            "reward_delta": [
+              0.0,
+              0.0,
+              0.009200200115378488,
+              -6.001404951574912e-05
+            ]
+          },
+          {
+            "forgetting": 0.01090909090909091,
+            "history_ok": false,
+            "old_lost": 3,
+            "old_solved": 275,
+            "reward_delta": [
+              0.0,
+              0.0,
+              -0.021509804655546378,
+              -0.09313466306815628
+            ]
+          },
+          {
+            "forgetting": 0.0,
+            "history_ok": true,
+            "old_lost": 0,
+            "old_solved": 275,
+            "reward_delta": [
+              0.0,
+              0.0,
+              9.65123221270137e-05,
+              -0.00037073206018518526
+            ]
+          }
+        ],
+        "losses": [
+          0,
+          13,
+          0
+        ],
+        "net_by_seed": [
+          1,
+          -13,
+          0
+        ],
+        "net_by_stage": [
+          [
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            -3,
+            -10
+          ],
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "net_pp": -1.0416666666666665,
+        "wins": [
+          1,
+          0,
+          0
+        ]
+      },
+      "rl_vs_keep": {
+        "ci95_pp": [
+          10.850694444444443,
+          17.447916666666668
+        ],
+        "crossed_ci95_pp": [
+          10.243055555555555,
+          17.96875
+        ],
+        "gates": [
+          {
+            "forgetting": 0.0,
+            "history_ok": true,
+            "old_lost": 0,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.014724750076312585,
+              0.18657850726482694,
+              0.23421489458654307
+            ]
+          },
+          {
+            "forgetting": 0.00411522633744856,
+            "history_ok": true,
+            "old_lost": 1,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.014724750076312585,
+              0.15586850249390205,
+              0.14114024556790253
+            ]
+          },
+          {
+            "forgetting": 0.00411522633744856,
+            "history_ok": true,
+            "old_lost": 1,
+            "old_solved": 243,
+            "reward_delta": [
+              0.0,
+              0.014724750076312585,
+              0.17747481947157548,
+              0.23390417657587367
+            ]
+          }
+        ],
+        "losses": [
+          1,
+          5,
+          2
+        ],
+        "net_by_seed": [
+          59,
+          45,
+          58
+        ],
+        "net_by_stage": [
+          [
+            0,
+            1,
+            32,
+            26
+          ],
+          [
+            0,
+            1,
+            28,
+            16
+          ],
+          [
+            0,
+            1,
+            31,
+            26
+          ]
+        ],
+        "net_pp": 14.0625,
+        "wins": [
+          60,
+          50,
+          60
+        ]
+      }
+    },
+    "mechanisms": {
+      "bc": [
+        {
+          "by_stage": {
+            "both_failed": {
+              "1": 2,
+              "2": 6,
+              "3": 4,
+              "4": 7
+            },
+            "regressed": {},
+            "rescued": {
+              "3": 1
+            }
+          },
+          "errors_before_if_both": {
+            "both_failed": {
+              "evidence": 2,
+              "evidence|constraints": 6,
+              "evidence|constraints|efficiency": 9,
+              "evidence|constraints|efficiency|tool": 2
+            },
+            "regressed": {},
+            "rescued": {
+              "evidence|constraints|efficiency": 1
+            }
+          },
+          "seed": 16843
+        },
+        {
+          "by_stage": {
+            "both_failed": {
+              "1": 2,
+              "2": 6,
+              "3": 5,
+              "4": 7
+            },
+            "regressed": {
+              "3": 3,
+              "4": 10
+            },
+            "rescued": {}
+          },
+          "errors_before_if_both": {
+            "both_failed": {
+              "evidence": 2,
+              "evidence|constraints": 6,
+              "evidence|constraints|efficiency": 10,
+              "evidence|constraints|efficiency|tool": 2
+            },
+            "regressed": {
+              "efficiency": 2,
+              "efficiency|tool": 1,
+              "evidence|constraints|efficiency": 2,
+              "evidence|constraints|efficiency|tool": 8
+            },
+            "rescued": {}
+          },
+          "seed": 27331
+        },
+        {
+          "by_stage": {
+            "both_failed": {
+              "1": 2,
+              "2": 6,
+              "3": 5,
+              "4": 7
+            },
+            "regressed": {},
+            "rescued": {}
+          },
+          "errors_before_if_both": {
+            "both_failed": {
+              "evidence": 2,
+              "evidence|constraints": 6,
+              "evidence|constraints|efficiency": 10,
+              "evidence|constraints|efficiency|tool": 2
+            },
+            "regressed": {},
+            "rescued": {}
+          },
+          "seed": 31847
+        }
+      ],
+      "keep": [
+        {
+          "by_stage": {
+            "both_failed": {
+              "1": 2,
+              "2": 6,
+              "3": 4,
+              "4": 6
+            },
+            "regressed": {
+              "4": 1
+            },
+            "rescued": {
+              "2": 1,
+              "3": 32,
+              "4": 27
+            }
+          },
+          "errors_before_if_both": {
+            "both_failed": {
+              "efficiency": 1,
+              "evidence": 2,
+              "evidence|constraints": 6,
+              "evidence|constraints|efficiency": 4,
+              "evidence|constraints|efficiency|tool": 4,
+              "tool": 1
+            },
+            "regressed": {
+              "evidence|constraints|efficiency": 1
+            },
+            "rescued": {
+              "efficiency": 32,
+              "efficiency|tool": 1,
+              "evidence|constraints": 1,
+              "evidence|constraints|efficiency": 10,
+              "evidence|constraints|efficiency|recovery|tool": 1,
+              "evidence|constraints|efficiency|tool": 15
+            }
+          },
+          "seed": 16843
+        },
+        {
+          "by_stage": {
+            "both_failed": {
+              "1": 2,
+              "2": 6,
+              "3": 7,
+              "4": 13
+            },
+            "regressed": {
+              "3": 1,
+              "4": 4
+            },
+            "rescued": {
+              "2": 1,
+              "3": 29,
+              "4": 20
+            }
+          },
+          "errors_before_if_both": {
+            "both_failed": {
+              "efficiency": 5,
+              "evidence": 2,
+              "evidence|constraints": 6,
+              "evidence|constraints|efficiency": 6,
+              "evidence|constraints|efficiency|tool": 8,
+              "tool": 1
+            },
+            "regressed": {
+              "efficiency|tool": 1,
+              "evidence|constraints|efficiency": 2,
+              "evidence|constraints|efficiency|tool": 2
+            },
+            "rescued": {
+              "efficiency": 28,
+              "efficiency|tool": 1,
+              "evidence|constraints": 1,
+              "evidence|constraints|efficiency": 8,
+              "evidence|constraints|efficiency|recovery|tool": 1,
+              "evidence|constraints|efficiency|tool": 11
+            }
+          },
+          "seed": 27331
+        },
+        {
+          "by_stage": {
+            "both_failed": {
+              "1": 2,
+              "2": 6,
+              "3": 4,
+              "4": 6
+            },
+            "regressed": {
+              "3": 1,
+              "4": 1
+            },
+            "rescued": {
+              "2": 1,
+              "3": 32,
+              "4": 27
+            }
+          },
+          "errors_before_if_both": {
+            "both_failed": {
+              "efficiency": 1,
+              "evidence": 2,
+              "evidence|constraints": 6,
+              "evidence|constraints|efficiency": 4,
+              "evidence|constraints|efficiency|tool": 4,
+              "tool": 1
+            },
+            "regressed": {
+              "evidence|constraints|efficiency": 2
+            },
+            "rescued": {
+              "efficiency": 32,
+              "efficiency|tool": 1,
+              "evidence|constraints": 1,
+              "evidence|constraints|efficiency": 10,
+              "evidence|constraints|efficiency|recovery|tool": 1,
+              "evidence|constraints|efficiency|tool": 15
+            }
+          },
+          "seed": 31847
+        }
+      ]
+    },
+    "metrics": {
+      "bare": {
+        "by_seed": [
+          306,
+          306,
+          306
+        ],
+        "by_stage": [
+          [
+            94,
+            89,
+            60,
+            63
+          ],
+          [
+            94,
+            89,
+            60,
+            63
+          ],
+          [
+            94,
+            89,
+            60,
+            63
+          ]
+        ],
+        "event_success": {
+          "delay": [
+            21,
+            21,
+            21
+          ],
+          "policy": [
+            26,
+            26,
+            26
+          ],
+          "stock": [
+            16,
+            16,
+            16
+          ]
+        },
+        "mean": 0.796875,
+        "n": 384,
+        "totals": {
+          "calls": [
+            2572,
+            2572,
+            2572
+          ],
+          "completed_cost": [
+            80272,
+            80272,
+            80272
+          ],
+          "edit_options": [
+            0,
+            0,
+            0
+          ],
+          "edited_tasks": [
+            0,
+            0,
+            0
+          ],
+          "edits": [
+            0,
+            0,
+            0
+          ],
+          "efficiency": [
+            147.07095799749166,
+            147.07095799749166,
+            147.07095799749166
+          ],
+          "eligible": [
+            0,
+            0,
+            0
+          ],
+          "executed": [
+            41941,
+            41941,
+            41941
+          ],
+          "frozen_reward": [
+            312.3457220189836,
+            312.3457220189836,
+            312.3457220189836
+          ],
+          "generated": [
+            41941,
+            41941,
+            41941
+          ],
+          "recovered": [
+            63,
+            63,
+            63
+          ],
+          "rejections": [
+            425,
+            425,
+            425
+          ],
+          "submitted": [
+            343,
+            343,
+            343
+          ],
+          "success": [
+            306,
+            306,
+            306
+          ],
+          "transport_cost": [
+            99070,
+            99070,
+            99070
+          ],
+          "triggered": [
+            96,
+            96,
+            96
+          ],
+          "violation": [
+            78,
+            78,
+            78
+          ]
+        }
+      },
+      "bc": {
+        "by_seed": [
+          364,
+          364,
+          364
+        ],
+        "by_stage": [
+          [
+            94,
+            90,
+            91,
+            89
+          ],
+          [
+            94,
+            90,
+            91,
+            89
+          ],
+          [
+            94,
+            90,
+            91,
+            89
+          ]
+        ],
+        "event_success": {
+          "delay": [
+            30,
+            30,
+            30
+          ],
+          "policy": [
+            30,
+            30,
+            30
+          ],
+          "stock": [
+            29,
+            29,
+            29
+          ]
+        },
+        "mean": 0.9479166666666666,
+        "n": 384,
+        "totals": {
+          "calls": [
+            2359,
+            2359,
+            2359
+          ],
+          "completed_cost": [
+            107335,
+            107335,
+            107335
+          ],
+          "edit_options": [
+            79880,
+            79880,
+            79880
+          ],
+          "edited_tasks": [
+            203,
+            203,
+            203
+          ],
+          "edits": [
+            262,
+            262,
+            262
+          ],
+          "efficiency": [
+            179.12824250225788,
+            179.12824250225788,
+            179.12824250225788
+          ],
+          "eligible": [
+            383,
+            383,
+            383
+          ],
+          "executed": [
+            38623,
+            38622,
+            38622
+          ],
+          "frozen_reward": [
+            353.27800674171834,
+            353.27800674171834,
+            353.27800674171834
+          ],
+          "generated": [
+            38596,
+            38596,
+            38596
+          ],
+          "recovered": [
+            89,
+            89,
+            89
+          ],
+          "rejections": [
+            133,
+            133,
+            133
+          ],
+          "submitted": [
+            366,
+            366,
+            366
+          ],
+          "success": [
+            364,
+            364,
+            364
+          ],
+          "transport_cost": [
+            107335,
+            107335,
+            107335
+          ],
+          "triggered": [
+            96,
+            96,
+            96
+          ],
+          "violation": [
+            20,
+            20,
+            20
+          ]
+        }
+      },
+      "keep": {
+        "by_seed": [
+          306,
+          306,
+          306
+        ],
+        "by_stage": [
+          [
+            94,
+            89,
+            60,
+            63
+          ],
+          [
+            94,
+            89,
+            60,
+            63
+          ],
+          [
+            94,
+            89,
+            60,
+            63
+          ]
+        ],
+        "event_success": {
+          "delay": [
+            21,
+            21,
+            21
+          ],
+          "policy": [
+            26,
+            26,
+            26
+          ],
+          "stock": [
+            16,
+            16,
+            16
+          ]
+        },
+        "mean": 0.796875,
+        "n": 384,
+        "totals": {
+          "calls": [
+            2572,
+            2572,
+            2572
+          ],
+          "completed_cost": [
+            80272,
+            80272,
+            80272
+          ],
+          "edit_options": [
+            79393,
+            79393,
+            79393
+          ],
+          "edited_tasks": [
+            0,
+            0,
+            0
+          ],
+          "edits": [
+            0,
+            0,
+            0
+          ],
+          "efficiency": [
+            147.07095799749166,
+            147.07095799749166,
+            147.07095799749166
+          ],
+          "eligible": [
+            382,
+            382,
+            382
+          ],
+          "executed": [
+            41941,
+            41941,
+            41941
+          ],
+          "frozen_reward": [
+            312.3457220189836,
+            312.3457220189836,
+            312.3457220189836
+          ],
+          "generated": [
+            41941,
+            41941,
+            41941
+          ],
+          "recovered": [
+            63,
+            63,
+            63
+          ],
+          "rejections": [
+            425,
+            425,
+            425
+          ],
+          "submitted": [
+            343,
+            343,
+            343
+          ],
+          "success": [
+            306,
+            306,
+            306
+          ],
+          "transport_cost": [
+            99070,
+            99070,
+            99070
+          ],
+          "triggered": [
+            96,
+            96,
+            96
+          ],
+          "violation": [
+            78,
+            78,
+            78
+          ]
+        }
+      },
+      "rl": {
+        "by_seed": [
+          365,
+          351,
+          364
+        ],
+        "by_stage": [
+          [
+            94,
+            90,
+            92,
+            89
+          ],
+          [
+            94,
+            90,
+            88,
+            79
+          ],
+          [
+            94,
+            90,
+            91,
+            89
+          ]
+        ],
+        "event_success": {
+          "delay": [
+            30,
+            29,
+            30
+          ],
+          "policy": [
+            30,
+            30,
+            30
+          ],
+          "stock": [
+            29,
+            20,
+            29
+          ]
+        },
+        "mean": 0.9375,
+        "n": 384,
+        "totals": {
+          "calls": [
+            2362,
+            2429,
+            2359
+          ],
+          "completed_cost": [
+            107869,
+            99744,
+            107307
+          ],
+          "edit_options": [
+            80133,
+            79880,
+            79880
+          ],
+          "edited_tasks": [
+            204,
+            204,
+            203
+          ],
+          "edits": [
+            261,
+            267,
+            262
+          ],
+          "efficiency": [
+            180.28569069654878,
+            169.65144465223662,
+            179.19773137418932
+          ],
+          "eligible": [
+            384,
+            383,
+            383
+          ],
+          "executed": [
+            38575,
+            39725,
+            38560
+          ],
+          "frozen_reward": [
+            354.1554646040412,
+            342.27213784024286,
+            353.25168164686477
+          ],
+          "generated": [
+            38545,
+            39889,
+            38532
+          ],
+          "recovered": [
+            89,
+            79,
+            89
+          ],
+          "rejections": [
+            125,
+            216,
+            125
+          ],
+          "submitted": [
+            367,
+            357,
+            366
+          ],
+          "success": [
+            365,
+            351,
+            364
+          ],
+          "transport_cost": [
+            107869,
+            101829,
+            107307
+          ],
+          "triggered": [
+            96,
+            96,
+            96
+          ],
+          "violation": [
+            19,
+            33,
+            20
+          ]
+        }
+      }
+    },
+    "primary": {
+      "ci": true,
+      "history": true,
+      "mean": true
+    },
+    "primary_passed": true,
+    "secondary_comparison": "rl_vs_bc",
+    "seeds": [
+      16843,
+      27331,
+      31847
+    ]
+  },
+  "physical_generated": {
+    "native": 66468
+  },
+  "receipt": "4c44ff490543c63f45ca54dc87653c7ce5171c37c4daf5c0af04c38202b715c5",
+  "replayed": 3840
+}

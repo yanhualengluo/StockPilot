@@ -1,0 +1,47 @@
+# Version also salts the training seed. Use the same version across matched arms.
+version = "planner-v1"
+protocol = "planner"             # extended is for legacy tool experiments only
+prompt = "basic"                 # Must match StockPilot-RL
+policy_tokenizer = ".runtime/Qwen3-4B"
+seed = 1729
+families = 128
+heldout = 16                     # per dev / eval split
+stages = [1, 2, 3, 4]
+variants = ["direct", "progressive", "ambiguous", "recovery"]
+bundle_variants = false
+lengths = [2, 22]
+depth = [1, 6]
+tools = [2, 10]
+branches = [0, 4]
+checks = [0, 2]                  # additional source checks and final audit
+missing = [0, 3]
+distractions = [0, 3]
+events = [0, 3]
+changes = ["stock", "policy", "delay", "correction"]
+exploration = 0.15
+replay = 0.15
+
+samples = 3
+policy_samples = 1
+concurrency = 16
+retries = 2
+action_tokens = 96
+temperature = 0.85
+constrained_roles = ["teacher", "judge"]  # Add "policy" only for policies using the same schema decoding.
+teacher_calculator = true                 # Only observed quantities from the current revision.
+alternatives = 4
+nodes = 2
+repeats = 3
+stability = 1.0
+min_quality = 0.8
+lexical = 0.86
+semantic = 0.995
+chain_cap = 64
+
+# OpenAI-compatible vLLM endpoints, each with an immutable served model name.
+# Keys are read from STOCKPILOT_{TEACHER,POLICY,JUDGE,EMBEDDING}_KEY.
+[endpoints]
+teacher = ["http://127.0.0.1:8101/v1", "teacher-v1"]
+policy = ["http://127.0.0.1:8102/v1", "policy-v1"]
+judge = ["http://127.0.0.1:8103/v1", "judge-v1"]
+embedding = ["http://127.0.0.1:8104/v1", "embedding-v1"]

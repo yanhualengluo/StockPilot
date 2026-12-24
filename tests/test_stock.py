@@ -40,6 +40,17 @@ def test_query_context(client):
     assert second["result"]["plan"]["sku"] == "SKU-1001"
 
 
+def test_sql_generation_uses_resolved_scope():
+    first = query.sql_messages("杭州仓 SKU-1001 的缺口是多少", "shortage", "all")
+    followup = query.sql_messages("那上海仓呢？", "shortage", "all")
+    assert first == followup
+    assert "shortage" in first[0]["content"] and "GROUP BY" not in first[0]["content"]
+    assert first[1]["content"] == "合计统计缺货量"
+    grouped = query.sql_messages("所有仓分别统计在库", "on_hand", "warehouse")
+    assert "warehouse" in grouped[0]["content"] and "GROUP BY" in grouped[0]["content"]
+    assert "on_hand" in grouped[0]["content"]
+
+
 def test_repair(client, monkeypatch):
     monkeypatch.setenv("LLM_URL", "mock")
     responses = iter(["SELECT 9", query.canonical("shortage", "warehouse")])

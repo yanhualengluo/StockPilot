@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stockpilot"
-version = "1.0.0"
+version = "1.1.0"
 description = "库存分析与跨仓调拨 Agent"
 requires-python = ">=3.11,<3.13"
 dependencies = [
@@ -15,6 +15,7 @@ dependencies = [
  "httpx>=0.28,<0.29", "redis>=5,<7", "rank-bm25>=0.2.2",
 ]
 [project.optional-dependencies]
+synthesis = ["networkx>=3.3,<4", "jsonschema>=4.21,<5", "datasketch>=1.6,<2", "pyarrow>=16,<24", "numpy>=1.26,<3"]
 local = ["pgserver==0.1.4", "redislite>=6.2", "setuptools<81"]
 rag = ["pymilvus>=2.5.5,<2.6", "milvus-lite>=2.4.12,<2.6", "setuptools<81"]
 ml = ["torch>=2.6,<3","transformers>=4.53,<5", "peft>=0.17,<0.19", "accelerate>=1.5", "sentencepiece"]

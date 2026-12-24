@@ -1,0 +1,52 @@
+# Use a fresh run directory for each ablation. Local HF snapshot directories are supported.
+model = "Qwen/Qwen3-4B"
+teacher = ""  # Explicitly opt into external distillation for a supervised comparison.
+teacher_samples = 2
+seed = 1729
+stages = [1, 2, 3, 4]
+plan_first = true  # Explicit plan, checked execution, replan on revision
+prompt = "basic"  # basic | guided | checklist
+rounds_per_stage = 1
+tasks = 128
+eval_tasks = 32
+dev_tasks = 16
+sft_tasks = 16
+cold_start_tasks = 12      # included in the first round's SFT budget
+stage_warmup_tasks = 0  # New tool demonstrations count against sft_tasks
+rl_tasks = 32
+trial_tasks = 4            # reserved RL prefix, included in the round budget
+strict_budget = false      # reject underfilled arms instead of training on fewer tasks
+
+method = "full"           # sft | grpo | full
+routing = "random"        # random | reward | entropy
+evolution = "static"      # static | ungated | governed
+credit = "vanilla"        # vanilla | process | counterfactual
+
+gpus = 1
+tp = 1
+action_tokens = 96
+batch = 4
+rank = 16
+sft_lr = 0.0001
+rl_lr = 0.000005
+kl = 0.01
+
+[cf]
+weight = 0.3
+critical_only = true
+min_entropy = 0.2
+nodes = 1
+attempts = 4
+alternatives = 2
+repeats = 2
+match_budget = false  # true also samples branches in control arms, without assigning credit
+
+[gate]
+min_new_success = 0.001     # never accept a stage with no solved tasks
+min_new_gain = 0.001
+max_success_drop = 0.0
+max_slice_drop = 0.02
+max_forgetting = 0.05
+min_cumulative_gain = 0.0
+max_trial_drop = 0.02
+max_reward_error = 0.05

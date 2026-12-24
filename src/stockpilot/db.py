@@ -8,33 +8,11 @@ import psycopg
 from psycopg.rows import dict_row
 from redis import Redis
 
+from .catalog import PRODUCTS, WH
+
 HERE = Path(__file__).parent
 HOME = Path(os.getenv("STOCKPILOT_HOME", ".runtime")).resolve()
 HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
-WH = {"HZ": "杭州仓", "SH": "上海仓", "GZ": "广州仓", "BJ": "北京仓", "CD": "成都仓"}
-PRODUCTS = {
-    f"SKU-{1001 + i}": (name, group)
-    for i, (name, group) in enumerate(
-        [
-            ("无线蓝牙耳机", "影音数码"),
-            ("便携充电宝", "数码配件"),
-            ("机械键盘", "办公外设"),
-            ("降噪耳机", "影音数码"),
-            ("无线鼠标", "办公外设"),
-            ("多口充电器", "数码配件"),
-            ("蓝牙音箱", "影音数码"),
-            ("桌面支架", "办公外设"),
-            ("智能手环", "智能穿戴"),
-            ("运动手表", "智能穿戴"),
-            ("双口数据线", "数码配件"),
-            ("扩展坞", "办公外设"),
-            ("领夹麦克风", "影音数码"),
-            ("磁吸电源", "数码配件"),
-            ("无线触控板", "办公外设"),
-            ("智能眼镜", "智能穿戴"),
-        ]
-    )
-}
 _lock = threading.Lock()
 
 

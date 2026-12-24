@@ -1,0 +1,79 @@
+{
+  "adjudication": "Confirm only on development pass and explicit release. No arm, case, checkpoint or seed selection. Report individual seeds including negative effects. The BC arm is an independent comparator. No comparison to legacy best correction model.",
+  "analysis": {
+    "design.py": "a4e67d48705a1154765dcdf81ee4154614126627acd0f0700c12df4dc36e9f46",
+    "support.py": "3e45edc9a7b5c5c80fee77d74c110e6ac6374cdc6ed4d3c0dd8f66acbb5f4973"
+  },
+  "candidate": "rl",
+  "conditions": "Only terminal GRPO using success of fresh executed training trajectories. 96 requests x 8, no local or additional supervised updates to rl. Separately report same architecture bc on teacher labels over the same decisions.",
+  "confidence": "two-sided percentile 95%, resample paired tasks within each stage. Average the registered training seeds per task first. Also report crossed intervals resampling training seeds and tasks.",
+  "control": "keep",
+  "design": {
+    "offset": 1129,
+    "per_stage": {
+      "native": 96
+    },
+    "split": "eval",
+    "train_seeds": [
+      16843,
+      27331,
+      31847
+    ]
+  },
+  "eligibility": "Primary gain vs KEEP >=5pp, positive paired task CI lower bound and every seed historic V1 through V3 mean frozen score drop <=0.02 per stage plus aggregate lost fraction <=0.05 on initially solved V1 through V3.",
+  "execution": {
+    "batch": 16,
+    "kernel": {
+      "dtype": "bfloat16",
+      "enable_lora": true,
+      "enable_prefix_caching": false,
+      "enforce_eager": true,
+      "generation_config": "vllm",
+      "max_lora_rank": 16,
+      "max_loras": 1,
+      "max_model_len": 4864,
+      "max_num_batched_tokens": 8192,
+      "max_num_seqs": 128,
+      "max_tokens": 96,
+      "n": 1,
+      "temperature": 0.0,
+      "top_k": -1,
+      "top_p": 1.0
+    },
+    "memory": 0.65,
+    "mp": 0,
+    "single_gpu": true
+  },
+  "gate": {
+    "confidence": 0.95,
+    "history_loss_max": 0.05,
+    "history_stage_score_drop_max": 0.02,
+    "min_gain_pp": 5.0
+  },
+  "head": "AllocationPolicy",
+  "methods": [
+    "bare",
+    "keep",
+    "bc",
+    "rl"
+  ],
+  "paths": {
+    "bare": null,
+    "bc.16843": "16843/bc.pt",
+    "bc.27331": "27331/bc.pt",
+    "bc.31847": "31847/bc.pt",
+    "keep.16843": "16843/keep.pt",
+    "keep.27331": "27331/keep.pt",
+    "keep.31847": "31847/keep.pt",
+    "rl.16843": "16843/rl.pt",
+    "rl.27331": "27331/rl.pt",
+    "rl.31847": "31847/rl.pt"
+  },
+  "phase": "confirm",
+  "questions": "a5ac5256fe0b81df22709f4a64b567a16d299d6440aca1e785a7bc1a8bca36c6",
+  "reps": 20000,
+  "scope": "Estimated change is for the policy head, conditional on one fixed planner, contract, decode and observer, without changing Qwen parameters.",
+  "secondary": "bc",
+  "target": "Mean exact verify.success of all four stages equally weighted, every original assigned task. 1 development seed, confirm with that frozen checkpoint plus two prospectively fixed seeds on unseen tasks.",
+  "technical": "Same frozen Qwen3-4B with strong pure SFT. One deterministic proposal per live context. No extra tool or solver. Every initial KEEP must match bare actions, observations and token accounting on every task with no edits."
+}

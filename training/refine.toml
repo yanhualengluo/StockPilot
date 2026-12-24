@@ -1,0 +1,24 @@
+# Single GPU. Continue from a fixed planning adapter with freshly collected groups.
+base = "agent.toml"
+model = ".runtime/Qwen3-4B"
+teacher = ""
+method = "grpo"
+credit = "decision"
+gpus = 1
+seed = 870213
+tasks = 24
+rehearse_previous = true
+dev_tasks = 16
+eval_tasks = 16
+eval_batch = 16
+scout_batch = 32
+batch = 1
+rl_tasks = 16
+trial_tasks = 16
+rl_lr = 0.00001
+sft_tasks = 0
+cold_start_tasks = 0
+
+[cf]
+weight = 0.5
+match_budget = false

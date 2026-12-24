@@ -1,0 +1,10 @@
+# Full task and evaluation counts from agent.toml, single GPU per job.
+base = "agent.toml"
+model = ".runtime/Qwen3-4B"
+teacher = ".runtime/Qwen3-8B"
+gpus = 1
+eval_batch = 16
+scout_batch = 24
+sft_batch = 1
+batch = 4
+cold_start_tasks = 12

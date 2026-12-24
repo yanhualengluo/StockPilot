@@ -93,14 +93,21 @@ def schema_context(q, metric, group):
 
 
 def sql_messages(q, metric, group):
-    info = schema_context(q, metric, group)
-    system = (
-        "只输出一条 PostgreSQL SELECT。表 inventory 已限定范围，按原列 GROUP BY。"
-        "分组列在前 AS bucket，指标求和 AS value。不要 WHERE、排序、JOIN、LIMIT。"
-        + f"当前指标列 {metric}，分组 {group}（all 表示合计）。示例 "
-        + str(info["examples"])
+    # The planner resolved follow-ups and filters already. The SQL model only
+    # sees the aggregation it must produce over the server-scoped relation.
+    fields = schema_context(q, metric, group)["fields"]
+    aggregation = (
+        "返回一行一列合计，不要分组，不要 bucket 列。"
+        if group == "all"
+        else f"按 {group} 列 GROUP BY，第一列为 {group} AS bucket。"
     )
-    return [{"role": "system", "content": system}, {"role": "user", "content": q}]
+    system = (
+        "只输出一条 PostgreSQL SELECT。表 inventory 已限定范围，"
+        f"可用字段为 {', '.join(fields)}。不要 WHERE、排序、JOIN、LIMIT。"
+        f"{aggregation}指标列 {metric} 用 SUM 聚合，别名为 value。"
+    )
+    intent = f"{GROUPS[group]}统计{METRICS[metric][0]}"
+    return [{"role": "system", "content": system}, {"role": "user", "content": intent}]
 
 
 def guard(sql, plan):

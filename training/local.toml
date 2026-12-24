@@ -1,0 +1,24 @@
+# Single-GPU functional validation. Keep K=8 and the production admission criteria.
+base = "agent.toml"
+model = ".runtime/Qwen3-4B"
+teacher = ""
+gpus = 1
+batch = 2
+tasks = 4
+eval_tasks = 4
+eval_batch = 8    # Greedy PEFT reload for evaluation on one GPU
+dev_tasks = 3
+sft_tasks = 50
+cold_start_tasks = 48
+stage_warmup_tasks = 0
+scout_batch = 8
+rl_tasks = 1
+trial_tasks = 1
+stages = [1, 2, 3, 4]
+
+[cf]
+match_budget = false
+critical_only = false
+min_entropy = 0.0
+attempts = 3
+alternatives = 1

@@ -2,7 +2,7 @@
 
 面向仓库运营人员的多仓库存分析与调拨系统。用自然语言查库存、查制度，也可以直接点选缺货商品，让库存、制度、供给和风控四个角色共同生成调拨建议。人工审批通过后发货，签收后核对两仓库存。
 
-**v1.0.0** · [版本记录](CHANGELOG.md)
+**v1.1.0** · [版本记录](CHANGELOG.md)
 
 ## 本机启动
 
@@ -81,6 +81,12 @@ GPU_ID=0 MODEL_PORT=18769 ./scripts/start.sh --full
 
 训练脚本根据模拟的库存口径、制度问法和工具定义生成指令样本，在 PostgreSQL 中执行参考 SQL。LoRA 训练只对回答部分计算损失。启动脚本加载底模 `qwen-base` 与已有适配器 `stockpilot`。连接已启动的推理服务可执行 `LLM_URL=http://127.0.0.1:18769/v1 LLM_MODEL=stockpilot ./scripts/start.sh`。
 
+## Agentic RL 后训练
+
+[训练入口](training)支持规划器 SFT、终局 GRPO 和分阶段持续训练。[数据合成](src/stockpilot/synthesis)生成模拟任务，[策略模块](src/stockpilot/rl)负责交互与奖励计算。GPU 环境依赖见 [requirements-rl.txt](training/requirements-rl.txt)。运行 `bash scripts/train_local.sh --help` 查看参数。训练所需的底模、父适配器和本地轨迹需另行准备。
+
+[三种子验证](results/focus/p0-confirm-summary.json)固定规划器，仅训练调拨策略头。384 道模拟任务中，原策略、终局 GRPO 和行为克隆的平均成功率分别为 79.69%、93.75% 和 94.79%。[持续训练开发集对照](results/focus/p1-p2-dev.json)中，启用治理机制相对静态方案的增量为 0 个百分点。
+
 ## 追踪和评测
 
 - 可选的本机观测环境需要 Docker。首次启动会下载并校验 ELK 组件。分别在独立终端启动 `scripts/langfuse.sh` 和 `scripts/elk.sh`，再以 `OBSERVABILITY=1` 启动应用。凭据由脚本随机生成并保存在本机。通过任务详情的追踪 ID 核对模型、工具和制度条款。
@@ -101,6 +107,7 @@ TASKS_ONLY=1 .venv/bin/python evals/run.py
 ## 回归测试
 
 ```bash
+uv sync --frozen --extra local --extra synthesis --python 3.12
 .venv/bin/python -m pytest -q
 ```
 

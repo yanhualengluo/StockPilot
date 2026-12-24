@@ -1,0 +1,49 @@
+{
+  "primary": "expr",
+  "secondary": "native",
+  "controls": [
+    "base",
+    "v7"
+  ],
+  "seeds": [
+    1801,
+    2903,
+    4007
+  ],
+  "targets": [
+    "success",
+    "hard_pass"
+  ],
+  "primary_metric": "success",
+  "stage_sizes": [
+    32,
+    32,
+    32,
+    32
+  ],
+  "study_digest": "fda1278c67ca3ac66b75dfa9ab7e9fb9d7f00cb8a97cc24460a3d4a8ce8ffdc3",
+  "base_snapshot": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "base_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+  "v7_sha256": "43c066d9a8c46f5bf8ca5e48ca6aae7d1b6f82d905d1af1c91d4206edd898763",
+  "training": {
+    "epochs": 1,
+    "lr": 0.0002,
+    "batch": 6,
+    "limit": 3072,
+    "updates": 520,
+    "upstream": 48
+  },
+  "selection": "fixed epoch 1, no best seed, no tuning on eval",
+  "temperature": 0,
+  "action_tokens": 64,
+  "decoding": "same Qwen prompt and optional literal-only arithmetic for all arms",
+  "criterion": {
+    "every_seed_positive": true,
+    "lower_quantile": 0.025,
+    "min_mean_difference": 0.05,
+    "paired_stage_bootstrap": 10000,
+    "per_control_lower_bound_strictly_above": 0,
+    "bootstrap_seed": 20261219
+  },
+  "gate": "Both baselines must pass all criteria for the primary arm, native is diagnostic only."
+}

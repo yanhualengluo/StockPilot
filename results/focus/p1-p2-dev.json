@@ -1,0 +1,395 @@
+{
+  "design": {
+    "adapter": "9bf8e95e62df1e1479ba1f818f3228f019d490a70e6d72a52d5eb73ccc6612ba",
+    "batch": 6,
+    "config": "4c0e628690547bcd1509e89d575fe489dd340f1627debdc3cb4ef732899e1d63",
+    "dev": 12,
+    "gate": {
+      "max_forgetting": 0.05,
+      "max_reward_error": 0.05,
+      "max_slice_drop": 0.02,
+      "max_success_drop": 0.0,
+      "max_trial_drop": 0.02,
+      "min_cumulative_gain": 0.0,
+      "min_new_gain": 0.001,
+      "min_new_success": 0.001
+    },
+    "group_size": 8,
+    "kl": 0.01,
+    "objective": "verify.success",
+    "panel_seed": 73219,
+    "per_skill": 48,
+    "seed": 71471,
+    "source": "b7e9412dccf5a9210b2ccc09303d336ae645fd4f79cb6daca703b4d35f060f1b",
+    "terminal_lr": 0.5
+  },
+  "comparisons": {
+    "governed_vs_rehearsal": {
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "gain_pp": 0.0,
+      "per_seed_pp": [
+        0.0
+      ]
+    },
+    "governed_vs_static": {
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "gain_pp": 0.0,
+      "per_seed_pp": [
+        0.0
+      ]
+    },
+    "rehearsal_vs_static": {
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "gain_pp": 0.0,
+      "per_seed_pp": [
+        0.0
+      ]
+    }
+  },
+  "runtime": {
+    "executor": "uni",
+    "ray_initialized": false,
+    "visible_devices": 1,
+    "world_size": 1
+  },
+  "stages": {
+    "2": {
+      "results": {
+        "governed": {
+          "forgetting": 0.0,
+          "new_success": 0.9583333333333334,
+          "regressed": 0,
+          "rescued": 2,
+          "success": 0.96875
+        },
+        "rehearsal": {
+          "forgetting": 0.0,
+          "new_success": 0.9583333333333334,
+          "regressed": 0,
+          "rescued": 2,
+          "success": 0.96875
+        },
+        "static": {
+          "forgetting": 0.0,
+          "new_success": 0.9583333333333334,
+          "regressed": 0,
+          "rescued": 2,
+          "success": 0.96875
+        }
+      },
+      "training": {
+        "governed": {
+          "groups": 18,
+          "updated": 3,
+          "mixed": 15,
+          "tokens": 19729,
+          "calls": 1062
+        },
+        "rehearsal": {
+          "groups": 18,
+          "updated": 3,
+          "mixed": 15,
+          "tokens": 19729,
+          "calls": 1062
+        },
+        "static": {
+          "groups": 18,
+          "updated": 3,
+          "mixed": 15,
+          "tokens": 19729,
+          "calls": 1062
+        }
+      },
+      "decisions": {
+        "governed": {
+          "accepted": true,
+          "applied": true,
+          "checks": {
+            "adaptation": true,
+            "cumulative": true,
+            "forgetting": true,
+            "minimum": true,
+            "retention": true,
+            "success": true
+          },
+          "forgetting_rate": 0.0,
+          "lost": [],
+          "slice_drops": {
+            "1": 0.0
+          }
+        },
+        "rehearsal": {
+          "accepted": true,
+          "applied": true,
+          "checks": {
+            "adaptation": true,
+            "cumulative": true,
+            "forgetting": true,
+            "minimum": true,
+            "retention": true,
+            "success": true
+          },
+          "forgetting_rate": 0.0,
+          "lost": [],
+          "slice_drops": {
+            "1": 0.0
+          }
+        },
+        "static": {
+          "accepted": true,
+          "applied": true,
+          "checks": {
+            "adaptation": true,
+            "cumulative": true,
+            "forgetting": true,
+            "minimum": true,
+            "retention": true,
+            "success": true
+          },
+          "forgetting_rate": 0.0,
+          "lost": [],
+          "slice_drops": {
+            "1": 0.0
+          }
+        }
+      }
+    },
+    "3": {
+      "results": {
+        "governed": {
+          "forgetting": 0.0,
+          "new_success": 0.9583333333333334,
+          "regressed": 0,
+          "rescued": 0,
+          "success": 0.9652777777777778
+        },
+        "rehearsal": {
+          "forgetting": 0.0,
+          "new_success": 0.9583333333333334,
+          "regressed": 0,
+          "rescued": 0,
+          "success": 0.9652777777777778
+        },
+        "static": {
+          "forgetting": 0.0,
+          "new_success": 0.9583333333333334,
+          "regressed": 0,
+          "rescued": 0,
+          "success": 0.9652777777777778
+        }
+      },
+      "training": {
+        "governed": {
+          "groups": 18,
+          "updated": 3,
+          "mixed": 17,
+          "tokens": 19705,
+          "calls": 1096
+        },
+        "rehearsal": {
+          "groups": 18,
+          "updated": 3,
+          "mixed": 17,
+          "tokens": 19705,
+          "calls": 1096
+        },
+        "static": {
+          "groups": 18,
+          "updated": 3,
+          "mixed": 16,
+          "tokens": 19541,
+          "calls": 1097
+        }
+      },
+      "decisions": {
+        "governed": {
+          "accepted": true,
+          "applied": true,
+          "checks": {
+            "adaptation": true,
+            "cumulative": true,
+            "forgetting": true,
+            "minimum": true,
+            "retention": true,
+            "success": true
+          },
+          "forgetting_rate": 0.0,
+          "lost": [],
+          "slice_drops": {
+            "1": 0.0,
+            "2": 0.0
+          }
+        },
+        "rehearsal": {
+          "accepted": true,
+          "applied": true,
+          "checks": {
+            "adaptation": true,
+            "cumulative": true,
+            "forgetting": true,
+            "minimum": true,
+            "retention": true,
+            "success": true
+          },
+          "forgetting_rate": 0.0,
+          "lost": [],
+          "slice_drops": {
+            "1": 0.0,
+            "2": 0.0
+          }
+        },
+        "static": {
+          "accepted": true,
+          "applied": true,
+          "checks": {
+            "adaptation": true,
+            "cumulative": true,
+            "forgetting": true,
+            "minimum": true,
+            "retention": true,
+            "success": true
+          },
+          "forgetting_rate": 0.0,
+          "lost": [],
+          "slice_drops": {
+            "1": 0.0,
+            "2": 0.0
+          }
+        }
+      }
+    },
+    "4": {
+      "results": {
+        "governed": {
+          "forgetting": 0.0,
+          "new_success": 0.8958333333333334,
+          "regressed": 1,
+          "rescued": 9,
+          "success": 0.9479166666666666
+        },
+        "rehearsal": {
+          "forgetting": 0.0,
+          "new_success": 0.8958333333333334,
+          "regressed": 1,
+          "rescued": 9,
+          "success": 0.9479166666666666
+        },
+        "static": {
+          "forgetting": 0.0,
+          "new_success": 0.8958333333333334,
+          "regressed": 1,
+          "rescued": 9,
+          "success": 0.9479166666666666
+        }
+      },
+      "training": {
+        "governed": {
+          "groups": 18,
+          "updated": 3,
+          "mixed": 15,
+          "tokens": 28193,
+          "calls": 1744
+        },
+        "rehearsal": {
+          "groups": 18,
+          "updated": 3,
+          "mixed": 15,
+          "tokens": 28193,
+          "calls": 1744
+        },
+        "static": {
+          "groups": 18,
+          "updated": 3,
+          "mixed": 12,
+          "tokens": 29648,
+          "calls": 1905
+        }
+      },
+      "decisions": {
+        "governed": {
+          "accepted": true,
+          "applied": true,
+          "checks": {
+            "adaptation": true,
+            "cumulative": true,
+            "forgetting": true,
+            "minimum": true,
+            "retention": true,
+            "success": true
+          },
+          "forgetting_rate": 0.0,
+          "lost": [],
+          "slice_drops": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0
+          }
+        },
+        "rehearsal": {
+          "accepted": true,
+          "applied": true,
+          "checks": {
+            "adaptation": true,
+            "cumulative": true,
+            "forgetting": true,
+            "minimum": true,
+            "retention": true,
+            "success": true
+          },
+          "forgetting_rate": 0.0,
+          "lost": [],
+          "slice_drops": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0
+          }
+        },
+        "static": {
+          "accepted": true,
+          "applied": true,
+          "checks": {
+            "adaptation": true,
+            "cumulative": true,
+            "forgetting": true,
+            "minimum": true,
+            "retention": true,
+            "success": true
+          },
+          "forgetting_rate": 0.0,
+          "lost": [],
+          "slice_drops": {
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0
+          }
+        }
+      }
+    }
+  },
+  "sha256": {
+    "train.jsonl": "0043af4557e05252f83a6b2928b698cbc302bc8f3fbbfebe9982e9a10ba79daa",
+    "v3-governed.pt": "678de7fe6505b4abb3c5fc3850a86475d92c0a71cb8bb1e4d2802f585d8589ee",
+    "stages.json": "4ce0cce76fd432bd9bf886d64011de0597819119cbd3b71b7df241e86e50d350",
+    "summary.json": "a51b23c63d186dfc908f0a28c4260f2bc8c4843051e888eac20d86bad6091d38",
+    "v2-rehearsal.pt": "452afb5cd831ae2147b07c9df9f555c6dcb9d80432f62818a031ee586cf94ff3",
+    "v3-rehearsal.pt": "e3b7e5202ee8660a479aa565464ae4d5349f51a5c8f3eb23b7d1cfe561c109b0",
+    "v4-rehearsal.pt": "6237c4852503f35661881146259bf40aedf41c01e2b3e65ba74a3c50050467df",
+    "v4-governed.pt": "1b903a3c3061ca06ff95cde31af39940fa92219686fcab5b8a0fa0cbe771697e",
+    "reporting.jsonl": "5a0423b325a745f61f6b724d42a0f6620a7806d6926699f64bf29185e6939329",
+    "dev.jsonl": "96fb5000b491b998f5aa5ab699aa6d83e25c79c250569a7bf254d73c02ff9575",
+    "v3-static.pt": "930cf5893dfc28bcb2af5e44bfdeeafb01f5721e8531717d9e5c40db4c558d90",
+    "v2-static.pt": "8e9ae496162113eceed5ee12646298b3a9af6a576cef6395c51a9ccef8c2fe45",
+    "v4-static.pt": "f0ab0c2ddf0075d716055da61a6f769f3c2c0d008d1ece9aca309b4e62578124",
+    "setup.json": "6e5945beaa46690699db3936daece76797728c20bef2bf9fe6b059095093ed64",
+    "v2-governed.pt": "6489f28cbce54157e5c428d41299db5107f0def62ea5754d46ac4768faf78af4"
+  }
+}

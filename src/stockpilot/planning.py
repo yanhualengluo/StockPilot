@@ -30,7 +30,7 @@ def understand(q, previous=None):
         (
             (m.start(), k)
             for k, v in WH.items()
-            if (m := re.search(v[:-1] + "仓?|" + r"(?<![A-Z0-9])" + k + r"(?![A-Z0-9])", text))
+            if (m := re.search(v[:-1] + "(?!时间)仓?|" + r"(?<![A-Z0-9])" + k + r"(?![A-Z0-9])", text))
         )
     )
     regions = [r for r in ["华东", "华南", "华北", "西南"] if r in q]

@@ -1145,3 +1145,71 @@ form .primary {
   font-size: 12px;
   user-select: all;
 }
+
+.replenishment fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.estimate-target,
+.estimate-hours,
+.estimate-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(135px, 1fr);
+  gap: 12px;
+}
+.estimate-hours {
+  grid-template-columns: repeat(auto-fit, minmax(min(144px, 100%), 1fr));
+}
+.replenishment label {
+  min-width: 0;
+}
+.replenishment input[type='file'] {
+  padding: 8px;
+}
+.replenishment p {
+  margin: 10px 0;
+  font-size: 13px;
+  color: #516761;
+}
+.estimate-report {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+}
+.estimate-summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 10px;
+  padding: 16px;
+  margin: 12px 0;
+  color: #305e53;
+  font-size: 13px;
+  background: #eff9f5;
+}
+.estimate-summary b {
+  display: block;
+  font-size: 21px;
+  color: var(--primary);
+}
+.replenishment .short, .replenishment [role='alert'] {
+  color: #a4490c;
+}
+.estimate-report .row {
+  margin-top: 12px;
+}
+@media (max-width: 580px) {
+  .estimate-target {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .estimate-summary {
+    padding: 10px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .estimate-summary b {
+    font-size: 16px;
+  }
+}

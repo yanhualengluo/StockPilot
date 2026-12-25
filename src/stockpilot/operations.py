@@ -34,6 +34,12 @@ def top():
     return [key.decode() for key in cache().zrevrange("sp:short", 0, 9)]
 
 
+def source_rank(row, dest, need, policy):
+    capacity = max(0, row["surplus"] - policy["buffer"])
+    qty = min(need, capacity, policy["limit"])
+    return qty, row["region"] == dest["region"], capacity, row["wh"]
+
+
 def suggest(plan, rows, policy):
     stocks = {r["wh"]: r for r in rows if r["sku"] == plan.sku}
     dest = stocks.get(plan.wh)
@@ -44,13 +50,13 @@ def suggest(plan, rows, policy):
     if not policy:
         return {"reason": "未找到生效的调拨规则，暂停创建建议。"}
     need = min(plan.requested or dest["shortage"], dest["shortage"], policy["limit"])
-    options = []
-    for r in stocks.values():
-        if r["wh"] == plan.wh or plan.source and plan.source != r["wh"]:
-            continue
-        capacity = r["surplus"] - policy["buffer"]
-        if capacity > 0:
-            options.append((min(need, capacity), r["region"] == dest["region"], capacity, r["wh"]))
+    options = [
+        source_rank(r, dest, need, policy)
+        for r in stocks.values()
+        if r["wh"] != plan.wh
+        and (not plan.source or plan.source == r["wh"])
+        and r["surplus"] > policy["buffer"]
+    ]
     if not options:
         return {"reason": "没有满足安全库存和缓冲要求的调出仓，建议采购补货。"}
     qty, local, capacity, source = max(options)

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Replenishment } from './Replenishment'
 import {
   CircleCheck,
   ChevronRight,
@@ -21,14 +22,17 @@ function Book({ clause: c }: { clause: Clause }) {
 }
 export function Transfers({
   data,
+  ask,
   open,
   receive,
 }: {
   data: Workspace
   open: (id: string) => void
+  ask: (q: string) => void
   receive: (o: Order) => void
 }) {
   const pending = data.tasks.filter((t) => ['approval', 'clarify', 'rejected', 'blocked'].includes(t.status))
+  const [showEstimate, setShowEstimate] = useState(false)
   const [filter, setFilter] = useState('')
   const orders = data.orders.filter((o) => !filter || filter === o.status)
   return (
@@ -38,7 +42,11 @@ export function Transfers({
           <h1>调拨中心</h1>
           <p>审核库存建议，跟踪发货和在途签收</p>
         </div>
+        <button className="primary" aria-expanded={showEstimate} onClick={() => setShowEstimate(!showEstimate)}>
+          <Truck />{showEstimate ? '收起试算' : '限时补货试算'}
+        </button>
       </div>
+      {showEstimate && <Replenishment data={data} ask={ask} key={JSON.stringify(data.stock)} />}
       <section className="panel">
         <h2>
           <ClipboardCheck />

@@ -288,3 +288,57 @@ def test_specific_group_priority():
     assert planning.understand("按商品类目列出可用量")[0].group == "category"
     assert planning.understand("华北地区按商品统计缺货量")[0].group == "product"
     assert planning.understand("全国各区域统计在库量")[0].group == "region"
+
+
+def test_deadline_estimate_and_single_approval(client):
+    before = totals()
+    request = {"sku": "SKU-1001", "target": "HZ", "deadline": 24, "hours": {"SH": 30, "GZ": 12, "BJ": 24}}
+    url = "/api/replenishment"
+    result = client.post(url, json=request).json()
+    assert (result["single_source"], result["single"]) == ("上海仓", 0)
+    assert (result["gap"], result["allocated"], result["uncovered"]) == (102, 97, 5)
+    assert {r["wh"]: r["qty"] for r in result["sources"]} == {"SH": 0, "BJ": 47, "GZ": 50, "CD": 0}
+    result = client.post(url, json={**request, "deadline": 30}).json()
+    assert (result["single"], result["allocated"], result["uncovered"]) == (100, 102, 0)
+    assert [r["qty"] for r in result["sources"] if r["qty"]] == [100, 2]
+    unknown = client.post(url, json={**request, "hours": {}}).json()
+    assert unknown["allocated"] == 0 and unknown["uncovered"] == 102
+    for invalid in [{"SH": -1}, {"GZ": False}, {"SH": 1.1}, {"XX": 1}]:
+        assert client.post(url, json={**request, "hours": invalid}).status_code == 422
+    assert before == totals() and client.get("/api/workspace").json()["tasks"] == []
+    first = ask(
+        client,
+        "从广州仓调拨 SKU-1001 50 件到杭州仓（试算预计 12 小时，要求 2026/6/2 12:00:00 北京时间 前入库，审批时请复核时效）",
+    )
+    assert first["status"] == "approval"
+    assert first["result"]["proposal"]["source"] == "GZ"
+    assert decide(client, first).status_code == 200
+    pending = client.post(url, json=request).json()
+    assert pending["unverified"] == 50 and pending["shortage"] == 52 and pending["allocated"] == 47
+    updated = client.post(url, json={**request, "hours": {**request["hours"], "HZ": 8}}).json()
+    assert updated["inbound"] == 50 and updated["uncovered"] == 5
+
+
+def test_replenishment_csv_is_read_only(client):
+    before = totals()
+    header = "\ufeff方向,SKU,仓库,区域,可用,安全库存,在途,到货小时\r\n"
+    sheet = header + "调入,AX-01,北店,北区,4,80,6,48\r\n调出,AX-01,南店,南区,122,55,40,12\r\n"
+    url = "/api/replenishment"
+    result = client.post(url, json={"deadline": 12, "sheet": sheet}).json()
+    assert result["sku"] == "AX-01" and result["target"] == "北店"
+    assert (result["shortage"], result["gap"], result["unverified"]) == (70, 76, 6)
+    assert result["sources"][0]["qty"] == 57 and result["uncovered"] == 19
+    for bad in (
+        sheet.replace("南店", "北店"),
+        sheet.replace("调出", "调入"),
+        sheet.replace("调入", "调出"),
+        sheet.replace("南店", "=1+2"),
+        sheet.replace("AX-01", "AX-02", 1),
+        sheet.replace("122", "-1"),
+        sheet.replace("可用", "在库"),
+        sheet.replace("55", "0.5"),
+        sheet.replace("122", "1e2"),
+        sheet.replace(",48", ",-2"),
+    ):
+        assert client.post(url, json={"deadline": 12, "sheet": bad}).status_code == 422
+    assert before == totals() and client.get("/api/workspace").json()["tasks"] == []

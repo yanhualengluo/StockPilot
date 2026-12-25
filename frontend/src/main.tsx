@@ -369,7 +369,7 @@ function App() {
               receive={receive}
             />
           )}
-          {entry.id === 'transfers' && <Transfers data={data} open={open} receive={receive} />}
+          {entry.id === 'transfers' && <Transfers data={data} open={open} receive={receive} ask={ask} />}
           {entry.id === 'policies' && <Policies data={data} ask={ask} />}
           {entry.id === 'history' && <History data={data} open={open} />}
         </main>

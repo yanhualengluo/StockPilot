@@ -60,6 +60,46 @@ def test_ui(workbench, warehouse_service):
         def contains(t):
             expect(p.locator(".summary")).to_contain_text(t, timeout=90000 if full else 9000)
 
+        if not full:
+            button("调拨中心")
+            button("限时补货试算")
+            button("自有 CSV")
+            with p.expect_download() as template:
+                button("下载 CSV 模板")
+            p.locator("input[type=file]").set_input_files(
+                {"name": "stock.csv", "mimeType": "text/csv", "buffer": template.value.path().read_bytes()}
+            )
+            button("计算按期补货量")
+            expect(p.locator(".estimate-summary b")).to_have_text(["102 件", "97 件", "5 件"])
+            expect(p.get_by_text("生成首笔建议", exact=False)).to_have_count(0)
+            with p.expect_download() as sheet:
+                button("导出试算单")
+            assert "待核实，未审批" in sheet.value.path().read_text(encoding="utf-8-sig")
+            assert p.request.get(workbench + "api/workspace").json()["tasks"] == []
+            for width in (320, 390, 768, 1280):
+                p.set_viewport_size({"width": width, "height": 840})
+                assert p.evaluate("document.documentElement.scrollWidth") <= width
+            button("工作台库存")
+            p.get_by_label("调入仓与商品").select_option("HZSKU-1001")
+            for warehouse, hours in (("广州仓", 12), ("上海仓", 30), ("北京仓", 24)):
+                p.get_by_label(warehouse + "到货小时").fill(str(hours))
+            button("计算按期补货量")
+            expect(p.locator(".estimate-summary b")).to_have_text(["102 件", "97 件", "5 件"])
+            p.get_by_label("到货期限（小时）").fill("30")
+            expect(p.locator(".estimate-report")).to_have_count(0)
+            button("计算按期补货量")
+            expect(p.locator(".estimate-summary b")).to_have_text(["102 件", "102 件", "0 件"])
+            p.get_by_label("到货期限（小时）").fill("24")
+            button("计算按期补货量")
+            button("生成首笔建议 · 广州仓 50 件")
+            contains("50 件")
+            expect(p.locator(".question").last).to_contain_text("审批时请复核时效")
+            button("驳回")
+            button("确认驳回")
+            contains("未变动")
+            button("库存总览")
+            p.set_viewport_size({"width": 1440, "height": 1050})
+
         p.get_by_label("仓库", exact=True).select_option("HZ")
         p.get_by_label("搜索库存").fill("1001")
         expect(p.locator("tbody tr")).to_have_count(1)

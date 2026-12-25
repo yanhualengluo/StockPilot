@@ -3,13 +3,14 @@ import hmac
 import os
 import time
 from contextlib import asynccontextmanager, suppress
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import db, graph, identity, operations, policy, runtime, search, streaming, wms
+from . import db, graph, identity, operations, policy, replenishment, runtime, search, streaming, wms
 from .mcp_service import sidecar
 from .observability import event
 from .query import METRICS
@@ -29,7 +30,10 @@ def authorized(req: Request, x_api_key: str = Header(default="")):
         )
         if not roles.intersection({"analyst", "reviewer", "supervisor", "receiver"}):
             raise HTTPException(403, "没有库存工作台访问权限")
-        if req.url.path.endswith(("/ask", "/ask/stream", "/clarify")) and "analyst" not in roles:
+        if (
+            req.url.path.endswith(("/ask", "/ask/stream", "/clarify", "/replenishment"))
+            and "analyst" not in roles
+        ):
             raise HTTPException(403, "仅分析员可提问和申请调拨")
         req.state.actor, req.state.roles = who, roles
     elif os.getenv("API_KEY") and not matches(x_api_key, "API_KEY"):
@@ -164,6 +168,29 @@ def workspace():
             "model": os.getenv("LLM_MODEL", "stockpilot") if os.getenv("LLM_URL") else None,
         },
     }
+
+
+class Deadline(Body):
+    deadline: int = Field(strict=True, ge=1, le=9999)
+
+
+class WarehouseEstimate(Deadline):
+    sku: str = Field(pattern=r"^SKU-[0-9]{4}$")
+    target: str = Field(pattern="^[A-Z]{2}$")
+    hours: dict[str, Annotated[int, Field(strict=True, ge=0, le=9999)]] = Field(max_length=200)
+
+
+class SheetEstimate(Deadline):
+    sheet: str = Field(min_length=1, max_length=65536)
+
+
+@api.post("/replenishment")
+def estimate_replenishment(body: WarehouseEstimate | SheetEstimate):
+    if isinstance(body, SheetEstimate):
+        rows, target, hours = replenishment.parse_sheet(body.sheet)
+    else:
+        rows, target, hours = db.inventory(body.sku), body.target, body.hours
+    return replenishment.estimate(rows, target, hours, body.deadline)
 
 
 @api.post("/ask")

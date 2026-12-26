@@ -6,7 +6,7 @@ from collections import defaultdict
 from statistics import fmean
 
 from ..rl.continual import save
-from ..rl.dialogue import action_text, decision_prefix, observation_ids, prompt_ids, supervised
+from ..rl.dialogue import decision_prefix, prompt_ids, record_turn, supervised, trim_padding
 from ..rl.environment import Environment, Task, Trace
 from ..rl.sft import MODULES
 from .agents import validate_pair
@@ -87,17 +87,8 @@ def evaluate_model(model, tokenizer, tasks, action_tokens):
                 ).to(model.device)
                 outputs = model.generate(**inputs, generation_config=options, use_model_defaults=False)
                 for i, ids in zip(live, outputs[:, inputs.input_ids.shape[1] :].tolist(), strict=True):
-                    end = next((j for j, token in enumerate(ids) if token in stop_ids), len(ids))
-                    tokens = ids[: end + 1]
-                    raw = action_text(tokenizer, tokens)
-                    obs = envs[i].step(raw)
-                    traces[i].actions.append(raw)
-                    traces[i].observations.append(obs)
-                    if not envs[i].done:
-                        contexts[i].extend(tokens)
-                        contexts[i].extend(
-                            observation_ids(tokenizer, obs, tokens[-1] == tokenizer.eos_token_id)
-                        )
+                    tokens = trim_padding(ids, stop_ids)
+                    record_turn(tokenizer, envs[i], traces[i], contexts[i], tokens)
             for row, trace in zip(group, traces, strict=True):
                 by_stage[str(trace.task.version)].append(check(row, trace)["success"])
     return {

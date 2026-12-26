@@ -8,7 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .credit import seed_for
-from .dialogue import action_text, observation_ids, prompt_ids
+from .dialogue import prompt_ids, record_turn
 from .environment import Environment, Trace, encode, scenario_task
 from .rewards import verified_target
 
@@ -81,13 +81,7 @@ def generate(cfg, tasks):
             for i, result in zip(live, outputs, strict=True):
                 tokens = list(result.outputs[0].token_ids)
                 generated[i] += len(tokens)
-                raw = action_text(tokenizer, tokens)
-                obs = envs[i].step(raw)
-                traces[i].actions.append(raw)
-                traces[i].observations.append(obs)
-                if not envs[i].done:
-                    contexts[i].extend(tokens)
-                    contexts[i].extend(observation_ids(tokenizer, obs, tokens[-1] == tokenizer.eos_token_id))
+                record_turn(tokenizer, envs[i], traces[i], contexts[i], tokens)
         yield from zip(traces, generated, strict=True)
 
 

@@ -102,7 +102,7 @@ def batched_rollout(job, directory):
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer, GenerationConfig, set_seed
 
-    from .dialogue import action_text, observation_ids, prompt_ids
+    from .dialogue import prompt_ids, record_turn, trim_padding
     from .environment import Environment, Task, Trace, encode
     from .routing import K
 
@@ -174,20 +174,11 @@ def batched_rollout(job, directory):
                 entropy = torch.stack(entropies, dim=1).tolist() if scout else None
                 actions = output[:, inputs.input_ids.shape[1] :].tolist()
                 for row, (i, ids) in enumerate(zip(live, actions, strict=True)):
-                    end = next((j for j, token in enumerate(ids) if token in stop_ids), len(ids))
-                    tokens = ids[: end + 1]
+                    tokens = trim_padding(ids, stop_ids)
                     generated += len(tokens)
                     if scout:
                         traces[i].entropy.extend(entropy[row][: len(tokens)])
-                    raw = action_text(tokenizer, tokens)
-                    obs = envs[i].step(raw)
-                    traces[i].actions.append(raw)
-                    traces[i].observations.append(obs)
-                    if not envs[i].done:
-                        contexts[i].extend(tokens)
-                        contexts[i].extend(
-                            observation_ids(tokenizer, obs, tokens[-1] == tokenizer.eos_token_id)
-                        )
+                    record_turn(tokenizer, envs[i], traces[i], contexts[i], tokens)
             for trace in traces:
                 log.write(encode(asdict(trace)) + "\n")
             log.flush()

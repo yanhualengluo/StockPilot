@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from stockpilot.rl.credit import branch, decision_nodes, token_credit
-from stockpilot.rl.dialogue import Response
-from stockpilot.rl.environment import Environment, Task, contract, encode, execute, parse
+from stockpilot.rl.dialogue import Response, record_turn, trim_padding
+from stockpilot.rl.environment import Environment, Task, Trace, contract, encode, execute, parse
 from stockpilot.rl.evaluation import admission, evaluate
 from stockpilot.rl.rewards import FROZEN, Reward, evolve, expert, misjudged, probes, verified_target, verify
 from stockpilot.rl.routing import Evidence, p90, route, trimmed_mean
@@ -189,6 +189,29 @@ def test_paired_branch_return_and_suffix_seed():
     assert [seed for _, seed in calls[1:4]] == [seed for _, seed in calls[4:]]
     assert len({seed for _, seed in calls[1:4]}) == 3
     assert step["state"].turn == 0 and env.state.turn == 0
+
+
+@pytest.mark.parametrize(
+    "ids, expected, suffix",
+    [([7, 2, 0], [7, 2], "\n"), ([7, 0, 0], [7, 0], "!\n"), ([7], [7], "!\n")],
+)
+def test_record_turn(ids, expected, suffix):
+    from unittest.mock import Mock
+
+    task = Task("train", 1, 9, 0)
+    demo = expert(task)
+    env, trace, context = Environment(task), Trace(task, [], []), [3]
+    tokenizer = Mock(eos_token_id=2, pad_token_id=0, eos_token="!")
+    tokenizer.decode.side_effect = demo.actions
+    tokenizer.apply_chat_template.return_value = "obs"
+    tokenizer.encode.return_value = [8]
+    record_turn(tokenizer, env, trace, context, trim_padding(ids, {0, 2}))
+    tokenizer.decode.assert_called_once_with([7], skip_special_tokens=False)
+    tokenizer.encode.assert_called_once_with(suffix + "obs", add_special_tokens=False)
+    assert context == [3, *expected, 8]
+    record_turn(tokenizer, env, trace, context, [9, 2])
+    assert env.done and trace == demo
+    assert context == [3, *expected, 8]
 
 
 def test_action_spans_and_organization_of_masks():

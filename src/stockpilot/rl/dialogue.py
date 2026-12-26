@@ -12,14 +12,12 @@ def prompt_ids(tokenizer, env):
 
 
 def action_text(tokenizer, tokens):
-    # Qwen3 also stops on <|endoftext|> (its pad token). Never trim the
-    # underlying action IDs used by the actor loss and the next turn.
+    # Decoding omits EOS and PAD. Contexts retain the original token IDs.
     ended = tokens[-1] in (tokenizer.eos_token_id, tokenizer.pad_token_id)
     return tokenizer.decode(tokens[:-1] if ended else tokens, skip_special_tokens=False)
 
 
 def observation_ids(tokenizer, observation, ended):
-    # Never re-tokenize an actor action. Preserve the exact prefix vLLM sampled from.
     suffix = "\n" if ended else tokenizer.eos_token + "\n"
     suffix += tokenizer.apply_chat_template(
         [{"role": "tool", "content": encode(observation)}],
@@ -28,6 +26,21 @@ def observation_ids(tokenizer, observation, ended):
         enable_thinking=False,
     )
     return tokenizer.encode(suffix, add_special_tokens=False)
+
+
+def trim_padding(ids, stop_ids):
+    end = next((i for i, token in enumerate(ids) if token in stop_ids), len(ids))
+    return ids[: end + 1]
+
+
+def record_turn(tokenizer, env, trace, context, tokens):
+    raw = action_text(tokenizer, tokens)
+    obs = env.step(raw)
+    trace.actions.append(raw)
+    trace.observations.append(obs)
+    if not env.done:
+        context.extend(tokens)
+        context.extend(observation_ids(tokenizer, obs, tokens[-1] == tokenizer.eos_token_id))
 
 
 @dataclass

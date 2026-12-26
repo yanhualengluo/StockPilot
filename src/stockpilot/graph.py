@@ -3,7 +3,7 @@ import json
 import logging
 import os
 import time
-from typing import Literal, TypedDict
+from typing import TypedDict
 from uuid import uuid4
 
 import psycopg
@@ -13,16 +13,14 @@ from langgraph.types import Command, interrupt
 from psycopg.types.json import Jsonb
 
 from . import db, identity, operations
-from .agents import investigate, plan_transfer
+from .agents import StockPilotAgent
 from .llm import traced
 from .observability import active
-from .planning import understand
 from .query import GROUPS, METRICS, Plan
 from .tools import invoke
 
 
 class State(TypedDict, total=False):
-    strategy: Literal["single", "multi"]
     job: str
     question: str
     previous: dict
@@ -42,39 +40,6 @@ class State(TypedDict, total=False):
 
 def note(s, agent, info):
     return s.get("steps", []) + [{"agent": agent, "detail": info}]
-
-
-async def route(s):
-    question = s["question"]
-    plan, origin = await asyncio.to_thread(understand, question, s.get("previous"))
-    if plan.route in ("assess", "transfer"):
-        for _ in range(3):
-            if plan.wh and plan.sku:
-                break
-            more = interrupt({"status": "clarify", "answer": "请补充目标仓库和商品，例如杭州仓 SKU-1001。"})
-            preview = plan.route == "assess"
-            question += " " + more["text"]
-            plan, origin = await asyncio.to_thread(understand, question, s.get("previous"))
-            if preview and plan.route == "transfer":
-                plan.route = "assess"
-        if not plan.wh or not plan.sku:
-            return {"status": "blocked", "answer": "未取得完整仓库和商品信息，请重新申请。"}
-    return {
-        "plan": plan.model_dump(),
-        "origin": origin,
-        "question": question,
-        "steps": note(
-            s,
-            "任务路由",
-            {
-                "assess": "采购前核查",
-                "query": "库存问数",
-                "policy": "制度检索",
-                "transfer": "调拨决策",
-                "status": "调拨单查询",
-            }[plan.route],
-        ),
-    }
 
 
 async def analyze(s):
@@ -125,42 +90,6 @@ async def knowledge(s):
     }
 
 
-async def decide(s):
-    p = Plan(**s["plan"])
-    rec, discussion = await plan_transfer(s)
-    revision = s.get("revision", 0) + 1
-    steps = s["steps"] + discussion + [{"agent": "调拨决策", "detail": rec["reason"]}]
-    if p.route == "assess":
-        if not (assessment := rec.get("assessment")):
-            return {"status": "blocked", "answer": rec["reason"], "steps": steps}
-        steps[-1] = {
-            "agent": "采购前核查",
-            "detail": f"首笔可调 {assessment['first_qty']} 件，计入后续可调库存后仍缺 {assessment['uncovered']} 件。",
-        }
-        scope = f"只查{db.WH[p.source]}，" if p.source else ""
-        answer = (
-            f"{db.WH[p.wh]} {p.sku} 已扣除在途 {assessment['incoming']} 件，缺口 {assessment['shortage']} 件。"
-            f"{scope}本次核查 {assessment['need']} 件，内部库存可覆盖 {assessment['covered']} 件，"
-            f"仍缺 {assessment['uncovered']} 件。"
-        )
-        if assessment["first_qty"]:
-            answer += f"首笔可从{db.WH[rec['source']]}调 {rec['qty']} 件。"
-        if assessment["covered"] > assessment["first_qty"]:
-            answer += "其余数量需另行核查和审批。"
-        answer += "仅按库存估算，未占用库存。请另核运费、采购价和到货时间。"
-        return {"status": "done", "answer": answer, "steps": steps, "assessment": assessment}
-    if not rec.get("qty"):
-        return {"status": "blocked", "answer": rec["reason"], "steps": steps, "proposal": {}}
-    answer = (
-        f"建议从{db.WH[rec['source']]}调拨 {rec['qty']} 件{rec['product']}至{db.WH[p.wh]}。" + rec["reason"]
-    )
-    if p.requested and p.requested != rec["qty"]:
-        answer += f"申请数量为 {p.requested} 件，已按实际缺口、可调量及制度上限调整。"
-    if revision > 1:
-        answer = "库存或制度已变化，需重新审批。" + answer
-    return {"proposal": rec, "revision": revision, "status": "approval", "answer": answer, "steps": steps}
-
-
 def approval(s):
     decision = interrupt({"status": "approval", "answer": s["answer"]})
     if decision["revision"] != s["revision"]:
@@ -192,9 +121,9 @@ async def commit(s):
     }
 
 
-def workflow(saver):
+def workflow(saver, agent):
     g = StateGraph(State)
-    for fn in [route, analyze, knowledge, investigate, decide, approval, commit]:
+    for fn in [agent.route, analyze, knowledge, agent.investigate, agent.decide, approval, commit]:
         g.add_node(fn.__name__, traced(fn.__name__)(fn))
     g.add_edge(START, "route")
     g.add_conditional_edges(
@@ -252,10 +181,14 @@ def read_task(job):
         return row
 
 
+async def run(job=None, question=None, session=None, action=None, requester=None):
+    return await _run(
+        StockPilotAgent(), job=job, question=question, session=session, action=action, requester=requester
+    )
+
+
 @traced("stockpilot", "chain")
-async def run(job=None, question=None, session=None, action=None, requester=None, *, strategy="single"):
-    if strategy not in ("single", "multi"):
-        raise ValueError("未知调拨策略")
+async def _run(agent, job=None, question=None, session=None, action=None, requester=None):
     job = job or uuid4().hex
     start = time.perf_counter()
     async with await psycopg.AsyncConnection.connect(db.dsn(), autocommit=True) as conn:
@@ -298,12 +231,11 @@ async def run(job=None, question=None, session=None, action=None, requester=None
         config = {"configurable": {"thread_id": job}, "recursion_limit": 32}
         try:
             async with AsyncPostgresSaver.from_conn_string(db.dsn()) as saver:
-                app = workflow(saver)
+                app = workflow(saver, agent)
                 snap = await app.aget_state(config)
                 if not snap.values:
                     payload = {
                         "job": job,
-                        "strategy": strategy,
                         "question": question,
                         "previous": await asyncio.to_thread(context, session),
                     }
@@ -319,6 +251,7 @@ async def run(job=None, question=None, session=None, action=None, requester=None
                     await app.ainvoke(payload, config)
                 result = await app.aget_state(config)
                 val = dict(result.values)
+                val["strategy"] = agent.strategy
                 if result.interrupts:
                     val.update(result.interrupts[0].value)
                 val.pop("previous", None)

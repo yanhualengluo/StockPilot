@@ -68,7 +68,11 @@ def functions():
 
 def messages(q):
     system = "选择一个库存工具。指标 " + "，".join(k + "=" + v[0] for k, v in METRICS.items())
-    system += "。group 指分组字段，指定单仓不代表按仓分组，默认 all。调拨工具只提建议。"
+    system += (
+        "。group 指分组字段，指定单仓不代表按仓分组，默认 all。"
+        "要求调货、补货方案或调拨建议用 transfer，审批后才执行。"
+        "只询问能否补足或外采缺口用 assess，一次核查所有仓库。"
+    )
     return [{"role": "system", "content": system}, {"role": "user", "content": q}]
 
 

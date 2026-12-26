@@ -130,11 +130,11 @@ def load_snapshot(db, case):
         )
 
 
-async def attempt(graph, log, case, strategy, gold):
+async def attempt(run_request, log, case, gold):
     log.write_text("")
     start = time.perf_counter()
     try:
-        job = await graph.run(question=case[0], strategy=strategy)
+        job = await run_request(question=case[0])
         elapsed = time.perf_counter() - start
         result = job["result"]
         observed = observe(job)
@@ -284,6 +284,13 @@ async def run(folder, output):
     from stockpilot import db, graph
     from stockpilot.mcp_service import sidecar
 
+    if __package__:
+        from . import multi_agent
+    else:
+        import multi_agent
+
+    runners = {"single": graph.run, "multi": multi_agent.run}
+
     if db.HOME != Path(folder).resolve() or db.dsn.cache_info().currsize or db.cache.cache_info().currsize:
         raise RuntimeError("请在独立进程启动临时账本")
     db.init()
@@ -298,17 +305,18 @@ async def run(folder, output):
         "transport": "MCP streamable HTTP",
         "date": "2026-06-01",
         "temperature": 0,
+        "parallel_tool_calls": False,
         "per_call_max_tokens": 300,
         "max_generations": 6,
         "max_tools": 6,
         "repetitions": 1,
         "comparison": "shared planner, data, policy and scorer; rule steps vs specialist model calls",
-        "timing": "serial graph.run through first response, two excluded warmups, alternating order",
+        "timing": "serial workflow through first response, two excluded warmups, alternating order",
     }
     async with sidecar():
         warm = ["请为成都仓 SKU-1001 生成调拨建议", "transfer", 1001, "CD", [18, 282, 180, 177, 92], 0]
         for arm in ARMS:
-            row = await attempt(graph, log, warm, arm, reference(*warm))
+            row = await attempt(runners[arm], log, warm, reference(*warm))
             if not row["valid_usage"] or (arm == "multi" and row["calls"] < 3):
                 raise RuntimeError(f"模型预热失败 {row}")
         for pos, (idx, case) in enumerate(indexed):
@@ -318,7 +326,7 @@ async def run(folder, output):
             order = ARMS if pos % 2 == 0 else ARMS[::-1]
             pair = {"id": idx, "type": case[1], "order": order, "expected": gold}
             for arm in order:
-                pair[arm] = await attempt(graph, log, case, arm, gold)
+                pair[arm] = await attempt(runners[arm], log, case, gold)
                 if db.inventory() != before or db.transfers():
                     raise RuntimeError(f"账本发生变化 {idx} {arm}")
             pairs.append(pair)

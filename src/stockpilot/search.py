@@ -92,7 +92,7 @@ def retrieve(question, for_transfer=False):
     if "dense" in ranks:
         values = ml("embed", texts=[texts[i] for i in candidates], query=question)
         candidates = [i for _, i in sorted(zip(values, candidates), reverse=True)]
-    # Transfer specialists explicitly request missing policy evidence.
+    # Transfer requests retrieve any missing mandatory clauses separately.
     candidates = candidates[: 2 if for_transfer else n]
     return {
         "backend": backend() if "dense" in ranks else "bm25",

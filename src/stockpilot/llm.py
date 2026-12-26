@@ -18,7 +18,7 @@ def complete(msgs, functions=None, model=None):
         "chat_template_kwargs": {"enable_thinking": False},
     }
     if functions:
-        payload.update(tools=functions, tool_choice="auto")
+        payload.update(tools=functions, tool_choice="auto", parallel_tool_calls=False)
     url = os.environ["LLM_URL"].rstrip("/") + "/chat/completions"
     headers = {"Authorization": "Bearer " + os.getenv("LLM_API_KEY", "local")}
     with httpx.Client(trust_env=False, timeout=60) as client:

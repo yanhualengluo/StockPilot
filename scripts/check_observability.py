@@ -63,7 +63,7 @@ def check(trace_id=None):
     return {
         "trace_id": tid,
         "stages": sorted(stages),
-        "agents": sorted({o["name"] for o in obs if o["name"].endswith("_agent")}),
+        "model_calls": len(gens),
         "documents": docs,
         "models": [o["model"] for o in gens],
         "tokens": sum(o["usage"]["total"] for o in gens),

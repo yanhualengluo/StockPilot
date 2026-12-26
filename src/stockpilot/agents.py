@@ -1,181 +1,35 @@
-"""Read-only evidence and decision rules shared by the standard and experimental workflows."""
+"""Single inventory agent and its read-only decision tools."""
 
 import asyncio
-import json
-import os
-from typing import Literal
 
-import httpx
-from pydantic import BaseModel, ConfigDict, Field
+from langgraph.func import task
+from langgraph.types import interrupt
 
-from . import operations, policy
-from .llm import complete, traced
+from . import db, operations, policy
+from .planning import understand
 from .query import Plan
 from .tools import invoke
-
-
-class Choice(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    route: str
-    reason: str = Field(max_length=140)
-
-
-async def choose(role, goal, evidence, options, default):
-    """One bounded Function Calling decision. Only the caller's tool names are legal."""
-    if os.getenv("LLM_URL"):
-        tools = [
-            {
-                "type": "function",
-                "function": {
-                    "name": k,
-                    "description": v,
-                    "parameters": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "properties": {"reason": {"type": "string"}},
-                        "required": ["reason"],
-                    },
-                },
-            }
-            for k, v in options.items()
-        ]
-        prompt = [
-            {
-                "role": "system",
-                "content": f"你是{role}。{goal}。只调用一个工具。reason 用简短中文描述可核对的业务依据。",
-            },
-            {"role": "user", "content": json.dumps(evidence, ensure_ascii=False)},
-        ]
-        try:
-            action = Choice(**await asyncio.to_thread(complete, prompt, tools))
-            if action.route in options:
-                return action.route, "Qwen3"
-        except (ValueError, TypeError, httpx.HTTPError, KeyError):
-            pass
-    return default, "规则"
 
 
 def message(role, detail):
     return {"agent": role, "detail": detail}
 
 
-async def read_stock(p, multi=False):
-    result = await invoke("stock_snapshot", sku=p.sku)
-    target = next((r for r in result["stock"] if r["wh"] == p.wh), None)
-    if not target:
-        raise ValueError("目标仓商品记录缺失")
-    action, origin = ("check_transfers" if target["incoming"] else "submit_snapshot"), "规则"
-    if multi:
-        action, origin = await choose(
-            "库存分析员",
-            "判断是否有在途调入需要核对，已知在途为零可直接提交",
-            {k: target[k] for k in ("sku", "available", "incoming", "shortage", "warehouse")},
-            {"check_transfers": "查询在途调拨明细", "submit_snapshot": "直接提交库存快照"},
-            action,
-        )
-    notes = [message("库存分析", f"读取 {len(result['stock'])} 仓库存，目标缺口 {target['shortage']} 件")]
-    if target["incoming"] or action == "check_transfers":
-        resp = await invoke("transfer_status", question="在途调入", sku=p.sku, wh=p.wh)
-        result["open_orders"] = [
-            r for r in resp["transfers"] if r["target"] == p.wh and r["status"] == "in_transit"
-        ]
-        notes.append(message("库存分析", f"核对在途调拨单 {len(result['open_orders'])} 张，缺口已扣除在途量"))
-    else:
-        notes.append(message("库存分析", origin + " · 在途为零，提交快照"))
-    return result, notes
-
-
-async def read_policy(question, multi=False):
-    queries = {
-        "buffer": "调出仓可以使用在途吗，额外保留多少缓冲？",
-        "cap": "每单调拨数量上限，是否可超过目的仓缺口？",
-        "approval": "库存变化是否需要人工重复审批？",
-    }
-    required = {2: "buffer", 3: "cap", 4: "approval"}
-    first = await invoke("policy_search", question=question, for_transfer=True)
-    found = {h["section"]: h for h in first["hits"]}
-    notes = [message("制度检索", f"初检 v{first['version']} · 命中第 {', '.join(map(str, found))} 条")]
-    rounds = []
-    attempted = set()
-    for _ in range(3):
-        missing = {
-            tool: queries[tool]
-            for key, tool in required.items()
-            if key not in found and tool not in attempted
-        }
-        if not missing:
-            break
-        action, origin = next(iter(missing)), "规则"
-        if multi:
-            action, origin = await choose(
-                "制度专员",
-                "按风险高低选择需要补查的条款",
-                {"已取得": list(found)},
-                missing,
-                action,
-            )
-        attempted.add(action)
-        sub = await invoke("policy_search", question=queries[action], for_transfer=True)
-        if sub["version"] != first["version"]:
-            break
-        rounds.append(sub.get("recall", {}))
-        found.update({h["section"]: h for h in sub["hits"]})
-        notes.append(message("制度检索", origin + " · 补查" + queries[action]))
-    first["hits"] = list(found.values())
-    first["followups"] = rounds
-    return first, notes
-
-
-class Offer(BaseModel):
-    source: str
-    qty: int = Field(ge=1)
-    status: Literal["initial", "revised"] = "initial"
-
-
-class SupplyAgent:
-    @traced("supply_agent")
-    async def offer(self, p, rows):
-        dest = next(r for r in rows if r["wh"] == p.wh)
-        need = min(dest["shortage"], p.requested or dest["shortage"])
-        candidates = [
-            r for r in rows if r["wh"] != p.wh and r["surplus"] > 0 and (not p.source or p.source == r["wh"])
-        ]
-        if not need or not candidates:
-            return None, []
-        candidates.sort(
-            key=lambda r: (min(need, r["surplus"]), r["region"] == dest["region"], r["surplus"]), reverse=True
-        )
-        options = {
-            "offer_" + r["wh"]: f"{r['warehouse']}，超安全库存 {r['surplus']} 件，{r['region']}"
-            for r in candidates
-        }
-        action, origin = await choose(
-            "调拨计划员",
-            "优先满足缺口，再选择同区域的仓库。复核员将独立核对制度",
-            {"区域": dest["region"], "需求": need},
-            options,
-            next(iter(options)),
-        )
-        wh = action.split("_")[1]
-        stock = next(r for r in candidates if r["wh"] == wh)
-        offer = Offer(source=wh, qty=min(need, stock["surplus"]))
-        return offer, [message("调拨计划", f"{origin} · 初选{stock['warehouse']}提供 {offer.qty} 件")]
-
-    def respond(self, offer, counter):
-        if not counter.get("qty"):
-            return None
-        if offer and (offer.source, offer.qty) == (counter["source"], counter["qty"]):
-            return offer
-        return Offer(source=counter["source"], qty=counter["qty"], status="revised")
+@task
+async def interpret(question, context_plan):
+    # LangGraph replays the node on resume. Persist each model result before interrupting.
+    plan, origin = await asyncio.to_thread(understand, question, context_plan)
+    return {"plan": plan.model_dump(), "origin": origin}
 
 
 def checked_plan(p, rows, rules):
     current = policy.edition()
+    clauses = policy.clauses(current) if current else []
     refs = {d["section"]: d for d in rules["hits"]}
     if (
         not current
         or rules["version"] != current["version"]
-        or any(refs.get(i) != policy.clauses(current)[i - 1] for i in (2, 3, 4))
+        or any(refs.get(i) != clauses[i - 1] for i in (2, 3, 4))
     ):
         return {"reason": "缺少现行制度依据，暂停调拨。"}
     result = operations.suggest(p, rows, current)
@@ -184,36 +38,104 @@ def checked_plan(p, rows, rules):
     return result
 
 
-class RiskAgent:
-    @traced("risk_agent")
-    async def review(self, p, rows, rules, offer):
+class StockPilotAgent:
+    strategy = "single"
+
+    async def route(self, s):
+        question = s["question"]
+        preview = False
+        for attempt in range(4):
+            parsed = await interpret(question, s.get("previous"))
+            plan = Plan(**parsed["plan"])
+            if preview and plan.route == "transfer":
+                plan.route = "assess"
+            if plan.route not in ("assess", "transfer") or (plan.wh and plan.sku):
+                break
+            if attempt == 3:
+                return {"status": "blocked", "answer": "未取得完整仓库和商品信息，请重新申请。"}
+            more = interrupt({"status": "clarify", "answer": "请补充目标仓库和商品，例如杭州仓 SKU-1001。"})
+            preview = plan.route == "assess"
+            question += " " + more["text"]
+        label = {
+            "assess": "采购前核查",
+            "query": "库存问数",
+            "policy": "制度检索",
+            "transfer": "调拨决策",
+            "status": "调拨单查询",
+        }[plan.route]
+        return {
+            "plan": plan.model_dump(),
+            "origin": parsed["origin"],
+            "question": question,
+            "steps": s.get("steps", []) + [message("任务路由", label)],
+        }
+
+    async def stock_action(self, target):
+        return ("check_transfers" if target["incoming"] else "submit_snapshot"), "规则"
+
+    async def policy_action(self, found, missing):
+        return next(iter(missing)), "规则"
+
+    async def read_stock(self, p):
+        result = await invoke("stock_snapshot", sku=p.sku)
+        target = next((r for r in result["stock"] if r["wh"] == p.wh), None)
+        if not target:
+            raise ValueError("目标仓商品记录缺失")
+        action, origin = await self.stock_action(target)
+        notes = [message("库存分析", f"读取 {len(result['stock'])} 仓库存，目标缺口 {target['shortage']} 件")]
+        if target["incoming"] or action == "check_transfers":
+            resp = await invoke("transfer_status", question="在途调入", sku=p.sku, wh=p.wh)
+            result["open_orders"] = [
+                r for r in resp["transfers"] if r["target"] == p.wh and r["status"] == "in_transit"
+            ]
+            notes.append(
+                message("库存分析", f"核对在途调拨单 {len(result['open_orders'])} 张，缺口已扣除在途量")
+            )
+        else:
+            notes.append(message("库存分析", origin + " · 在途为零，提交快照"))
+        return result, notes
+
+    async def read_policy(self, question):
+        queries = {
+            "buffer": "调出仓可以使用在途吗，额外保留多少缓冲？",
+            "cap": "每单调拨数量上限，是否可超过目的仓缺口？",
+            "approval": "库存变化是否需要人工重复审批？",
+        }
+        required = {2: "buffer", 3: "cap", 4: "approval"}
+        first = await invoke("policy_search", question=question, for_transfer=True)
+        found = {h["section"]: h for h in first["hits"]}
+        notes = [message("制度检索", f"初检 v{first['version']} · 命中第 {', '.join(map(str, found))} 条")]
+        rounds = []
+        attempted = set()
+        for _ in range(3):
+            missing = {
+                tool: queries[tool]
+                for key, tool in required.items()
+                if key not in found and tool not in attempted
+            }
+            if not missing:
+                break
+            action, origin = await self.policy_action(found, missing)
+            attempted.add(action)
+            sub = await invoke("policy_search", question=queries[action], for_transfer=True)
+            if sub["version"] != first["version"]:
+                break
+            rounds.append(sub.get("recall", {}))
+            found.update({h["section"]: h for h in sub["hits"]})
+            notes.append(message("制度检索", origin + " · 补查" + queries[action]))
+        first["hits"] = list(found.values())
+        first["followups"] = rounds
+        return first, notes
+
+    async def investigate(self, s):
+        p = Plan(**s["plan"])
+        (stock, analysis), (rules, knowledge) = await asyncio.gather(
+            self.read_stock(p), self.read_policy(s["question"])
+        )
+        return {"data": stock, "rules": rules, "steps": s["steps"] + analysis + knowledge}
+
+    async def plan_transfer(self, p, rows, rules):
         allowed = checked_plan(p, rows, rules)
-        if not allowed.get("qty"):
-            return allowed, [message("风险复核", allowed["reason"])]
-        matched = offer and (offer.source, offer.qty) == (allowed["source"], allowed["qty"])
-        label = "核验通过" if matched else f"要求改为 {allowed['source']} 仓 {allowed['qty']} 件"
-        return allowed, [
-            message("风险复核", label + f"，单次上限 {allowed['limit']} 件，保留缓冲 {allowed['buffer']} 件")
-        ]
-
-
-async def investigate(s):
-    p = Plan(**s["plan"])
-    if s.get("strategy") == "multi":
-        inventory = traced("inventory_agent")(read_stock)(p, multi=True)
-        policy_lookup = traced("policy_agent")(read_policy)(s["question"], multi=True)
-    else:
-        inventory = read_stock(p)
-        policy_lookup = read_policy(s["question"])
-    (stock, analysis), (rules, knowledge) = await asyncio.gather(inventory, policy_lookup)
-    return {"data": stock, "rules": rules, "steps": s["steps"] + analysis + knowledge}
-
-
-async def plan_transfer(s):
-    p = Plan(**s["plan"])
-    rows = s["data"]["stock"]
-    if s.get("strategy") != "multi":
-        allowed = checked_plan(p, rows, s["rules"])
         notes = []
         if allowed.get("qty"):
             notes.append(
@@ -221,15 +143,38 @@ async def plan_transfer(s):
             )
         return allowed, notes
 
-    supply = SupplyAgent()
-    risk = RiskAgent()
-    offer, notes = await supply.offer(p, rows)
-    for _ in range(2):
-        allowed, review = await risk.review(p, rows, s["rules"], offer)
-        notes += review
-        revised = supply.respond(offer, allowed)
-        if revised is None or revised == offer:
-            return allowed, notes
-        notes.append(message("调拨计划", "接受复核意见并重新提交方案"))
-        offer = revised
-    return {"reason": "两轮协商未能达成一致，转人工核对。"}, notes
+    async def decide(self, s):
+        p = Plan(**s["plan"])
+        rec, notes = await self.plan_transfer(p, s["data"]["stock"], s["rules"])
+        revision = s.get("revision", 0) + 1
+        steps = s["steps"] + notes + [{"agent": "调拨决策", "detail": rec["reason"]}]
+        if p.route == "assess":
+            if not (assessment := rec.get("assessment")):
+                return {"status": "blocked", "answer": rec["reason"], "steps": steps}
+            steps[-1] = {
+                "agent": "采购前核查",
+                "detail": f"首笔可调 {assessment['first_qty']} 件，计入后续可调库存后仍缺 {assessment['uncovered']} 件。",
+            }
+            scope = f"只查{db.WH[p.source]}，" if p.source else ""
+            answer = (
+                f"{db.WH[p.wh]} {p.sku} 已扣除在途 {assessment['incoming']} 件，缺口 {assessment['shortage']} 件。"
+                f"{scope}本次核查 {assessment['need']} 件，内部库存可覆盖 {assessment['covered']} 件，"
+                f"仍缺 {assessment['uncovered']} 件。"
+            )
+            if assessment["first_qty"]:
+                answer += f"首笔可从{db.WH[rec['source']]}调 {rec['qty']} 件。"
+            if assessment["covered"] > assessment["first_qty"]:
+                answer += "其余数量需另行核查和审批。"
+            answer += "仅按库存估算，未占用库存。请另核运费、采购价和到货时间。"
+            return {"status": "done", "answer": answer, "steps": steps, "assessment": assessment}
+        if not rec.get("qty"):
+            return {"status": "blocked", "answer": rec["reason"], "steps": steps, "proposal": {}}
+        answer = (
+            f"建议从{db.WH[rec['source']]}调拨 {rec['qty']} 件{rec['product']}至{db.WH[p.wh]}。"
+            + rec["reason"]
+        )
+        if p.requested and p.requested != rec["qty"]:
+            answer += f"申请数量为 {p.requested} 件，已按实际缺口、可调量及制度上限调整。"
+        if revision > 1:
+            answer = "库存或制度已变化，需重新审批。" + answer
+        return {"proposal": rec, "revision": revision, "status": "approval", "answer": answer, "steps": steps}

@@ -67,14 +67,14 @@ def test_tenant_rebinding(client, monkeypatch):
         db.init()
 
 
-def test_agent_discussion(client):
-    from stockpilot import graph
+def test_offline_comparison_matches_production_proposal(client):
+    from evals import multi_agent
 
     question = "给杭州仓 SKU-1001 调拨"
     default = client.post("/api/ask", json={"question": question}).json()["result"]
     assert default["strategy"] == "single"
     assert not any("重新提交" in m["detail"] for m in default["steps"])
-    result = asyncio.run(graph.run(question=question, strategy="multi"))["result"]
+    result = asyncio.run(multi_agent.run(question=question))["result"]
     assert result["strategy"] == "multi" and result["proposal"] == default["proposal"]
     assert result["rules"]["followups"]
     assert {2, 3, 4} <= {hit["section"] for hit in result["rules"]["hits"]}

@@ -9,7 +9,7 @@ import httpx
 
 
 def check(trace_id=None):
-    roles = {"inventory_agent", "policy_agent", "supply_agent", "risk_agent"}
+    stages = {"route", "investigate", "decide"}
     with httpx.Client(
         base_url=os.environ["LANGFUSE_BASE_URL"] + "/api/public/",
         trust_env=False,
@@ -24,7 +24,7 @@ def check(trace_id=None):
         for tid in ids:
             trace = lf.get("traces/" + tid).raise_for_status().json()
             obs = trace["observations"]
-            if roles <= {o["name"] for o in obs} and any(o["type"] == "GENERATION" for o in obs):
+            if stages <= {o["name"] for o in obs} and any(o["type"] == "GENERATION" for o in obs):
                 break
         else:
             raise ValueError("没有查到包含调拨与模型调用的追踪记录，请先通过模型服务生成一笔调拨建议")
@@ -54,7 +54,7 @@ def check(trace_id=None):
     gens = [o for o in obs if o["type"] == "GENERATION"]
     docs = sorted({d for o in obs for d in (o.get("output") or {}).get("documents", [])})
     assert docs and sum(o["usage"]["total"] for o in gens) > 0
-    assert roles <= {r["_source"].get("operation") for r in hits}
+    assert stages <= {r["_source"].get("operation") for r in hits}
     assert all(
         o["name"]
         in {r["_source"].get("operation") or "" for r in hits} | {r["_source"].get("tool") for r in hits}
@@ -62,7 +62,8 @@ def check(trace_id=None):
     )
     return {
         "trace_id": tid,
-        "agents": sorted(roles),
+        "stages": sorted(stages),
+        "agents": sorted({o["name"] for o in obs if o["name"].endswith("_agent")}),
         "documents": docs,
         "models": [o["model"] for o in gens],
         "tokens": sum(o["usage"]["total"] for o in gens),

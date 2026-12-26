@@ -479,10 +479,13 @@ function App() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
-                  ask('给' + data.warehouses[wh] + ' ' + sku + ' 申请调拨' + (qty ? qty + '件' : '建议'))
+                  const preview = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'preview'
+                  const target = data.warehouses[wh] + ' ' + sku
+                  const request = preview ? '采购前核查 ' + target : '给' + target + ' 申请调拨建议'
+                  ask(request + (qty ? ' ' + qty + '件' : ''))
                 }}
               >
-                <p>系统根据目的仓缺口、调出仓可用量和现行制度生成建议，审批前不会修改库存。</p>
+                <p>采购前可先查看其他仓能补多少。核查不建申请，正式调拨须经人工审批。</p>
                 <label>
                   目标仓库
                   <select value={wh} onChange={(e) => setWh(e.target.value)}>
@@ -516,7 +519,10 @@ function App() {
                     placeholder="留空时按实际缺口计算"
                   />
                 </label>
-                <button disabled={busy} className="primary">
+                <button disabled={busy} type="submit" value="preview">
+                  采购前核查
+                </button>
+                <button disabled={busy} className="primary" type="submit" value="apply">
                   <Sparkles />
                   生成调拨建议
                 </button>

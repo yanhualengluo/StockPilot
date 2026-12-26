@@ -62,6 +62,19 @@ export type Proposal = {
   incoming: number
   policy: string
 }
+export type Assessment = {
+  sku: string
+  target: string
+  incoming: number
+  shortage: number
+  need: number
+  covered: number
+  uncovered: number
+  first_source: string | null
+  first_qty: number
+  limit: number
+  policy: string
+}
 export type Job = Summary & {
   approvals?: { stage: number; actor: string; approved: boolean; revision: number }[]
   result: {
@@ -83,6 +96,7 @@ export type Job = Summary & {
       repairs: unknown[]
       metadata: unknown
     }
+    assessment?: Assessment
     proposal?: Proposal
     rules?: { backend?: string; mode: string; hits: Clause[]; day: string }
   }

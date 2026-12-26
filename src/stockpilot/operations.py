@@ -40,6 +40,39 @@ def source_rank(row, dest, need, policy):
     return qty, row["region"] == dest["region"], capacity, row["wh"]
 
 
+def supply_options(plan, stocks, dest, need, policy):
+    return [
+        source_rank(r, dest, need, policy)
+        for r in stocks.values()
+        if r["wh"] != plan.wh
+        and (not plan.source or plan.source == r["wh"])
+        and r["surplus"] > policy["buffer"]
+    ]
+
+
+def assess(plan, rows, policy, first):
+    """Snapshot capacity across eligible locations. It reserves nothing."""
+    stocks = {r["wh"]: r for r in rows if r["sku"] == plan.sku}
+    dest = stocks[plan.wh]
+    need = min(plan.requested or dest["shortage"], dest["shortage"])
+    options = supply_options(plan, stocks, dest, need, policy)
+    capacity = sum(cap for _, _, cap, _ in options)
+    covered = min(need, capacity)
+    return {
+        "target": plan.wh,
+        "sku": plan.sku,
+        "incoming": dest["incoming"],
+        "shortage": dest["shortage"],
+        "need": need,
+        "covered": covered,
+        "uncovered": need - covered,
+        "first_source": first.get("source"),
+        "first_qty": first.get("qty", 0),
+        "limit": policy["limit"],
+        "policy": policy["version"],
+    }
+
+
 def suggest(plan, rows, policy):
     stocks = {r["wh"]: r for r in rows if r["sku"] == plan.sku}
     dest = stocks.get(plan.wh)
@@ -50,13 +83,7 @@ def suggest(plan, rows, policy):
     if not policy:
         return {"reason": "未找到生效的调拨规则，暂停创建建议。"}
     need = min(plan.requested or dest["shortage"], dest["shortage"], policy["limit"])
-    options = [
-        source_rank(r, dest, need, policy)
-        for r in stocks.values()
-        if r["wh"] != plan.wh
-        and (not plan.source or plan.source == r["wh"])
-        and r["surplus"] > policy["buffer"]
-    ]
+    options = supply_options(plan, stocks, dest, need, policy)
     if not options:
         return {"reason": "没有满足安全库存和缓冲要求的调出仓，建议采购补货。"}
     qty, local, capacity, source = max(options)
@@ -95,6 +122,8 @@ def record(c, transfer, action, actor):
 
 def dispatch(job, plan, proposal, revision, actor):
     """None means stale. A changed proposal always requires fresh approval."""
+    if plan.route != "transfer":
+        raise ValueError("只有调拨申请可以发货")
     with connect() as c:
         c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,851))", (job,))
         saved = c.execute("SELECT id FROM sp.transfers WHERE task=%s", (job,)).fetchone()

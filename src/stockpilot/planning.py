@@ -89,6 +89,12 @@ def understand(q, previous=None):
             or (not metric and (sku or whs))
         )
     )
+    # A preview must never open an approval, even if the model selected transfer.
+    preview = re.search(
+        r"采购前|外采|采购量|够不够补|能调多少|能匀|可以调多少|需要买|还要买|还需买|要不要买|需要采购|还要采购|内调|内部.{0,8}(补|调|解决|消化)|"
+        r"能否调|能不能调|调拨试算|只试算|(?:不|别|勿)(?:要|用|提交|生成|发起|直接|急着)?(?:申请|提单|下单|建单|发货|调拨|调货)",
+        q,
+    )
     if re.search(
         r"TR-[0-9A-F]{12}|调拨单.{0,6}(状态|进度|记录|列表)|调拨记录|调拨进度|签收了|发货了|调拨状态", text
     ):
@@ -98,8 +104,13 @@ def understand(q, previous=None):
         q,
     ):
         route = "policy"
+    elif preview:
+        route = "assess"
     elif re.search(r"调拨|调入|调出|补货建议|补货方案|申请补货|补货计划|调货|补货$|调到", q):
         route = "transfer"
+    elif model and model.route in ("assess", "transfer") and (whs or sku) and not (metric or group):
+        # An implicit request may trigger a read-only check, never an application.
+        route = "assess"
     elif metric or group or sku or whs or follow or "库存" in q:
         route = "query"
     elif (
@@ -110,15 +121,20 @@ def understand(q, previous=None):
         route = model.route
     else:
         raise ValueError("请说明要查的库存指标、制度或调拨需求")
-    if (region or category) and route in ("transfer", "status"):
+    movement = route in ("assess", "transfer")
+    if (region or category) and (movement or route == "status"):
         raise ValueError("调拨请使用具体仓库与 SKU，暂不支持区域或品类批量制单")
-    if route == "transfer" and re.search(r"(-|\d+\.)\d+\s*件", q):
+    if movement and re.search(r"(-|\d+\.)\d+\s*件", q):
         raise ValueError("申请数量应为正整数")
-    if len(whs) > 2 or (len(whs) > 1 and route != "transfer"):
+    if len(whs) > 2 or (len(whs) > 1 and not movement):
         raise ValueError("一次查询请指定单仓，或使用按仓库分组")
     target = whs[-1][1] if whs else None
     source = None
-    if route == "transfer" and len(whs) == 1 and re.search(r"从|由.+调出|仓调出", q):
+    if (
+        movement
+        and len(whs) == 1
+        and (re.search(r"(?:从|由)\s*$", q[: whs[0][0]]) or re.search(r"仓调出", q))
+    ):
         source = target
         target = None
     if len(whs) == 2:
@@ -127,7 +143,7 @@ def understand(q, previous=None):
             target, source = source, target
         elif not re.search("从|到|给|至|向|→|调入", q):
             raise ValueError("请写明从哪个仓调至哪个仓")
-    if follow or (route == "transfer" and re.search("这个|该|它|上述|刚才|这批", q)):
+    if follow or (movement and re.search("这个|该|它|上述|刚才|这批", q)):
         if not re.search("全仓|所有仓|全国|全部|各仓|按仓", q):
             target = target or old.get("wh")
         if not re.search("所有商品|全部|各商品|按商品", q):
@@ -156,7 +172,7 @@ def understand(q, previous=None):
         category=category,
         region=region,
         source=source,
-        requested=int(count[1]) if count and route == "transfer" else None,
+        requested=int(count[1]) if count and movement else None,
         limit=min(int(limit[1]), 80) if limit else 20,
     )
     origin = "本地规则"

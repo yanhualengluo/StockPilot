@@ -34,12 +34,13 @@ import {
   CircleAlert,
 } from 'lucide-react'
 import { type Job, type Workspace, type Order, type Progress, names, time, fmt, exportCSV } from './model'
+import type { Assessment } from './model'
 
 const starters = [
   { title: '库存分析', text: '按仓库统计可用库存', icon: ChartNoAxesColumn, tone: 'mint' },
   { title: '缺货排查', text: '哪些商品缺货量最大？', icon: Boxes, tone: 'orange' },
   { title: '制度查询', text: '单次调拨上限是多少？', icon: BookOpen, tone: 'indigo' },
-  { title: '智能调拨', text: '给杭州仓 SKU-1001 生成调拨建议', icon: Truck, tone: 'sky' },
+  { title: '采购前核查', text: '杭州仓 SKU-1001 需要外采多少？', icon: Truck, tone: 'sky' },
 ]
 const steps: Record<string, string> = {
   route: '识别任务与查询口径',
@@ -59,6 +60,7 @@ const steps: Record<string, string> = {
 const routes: Record<string, string> = {
   query: '库存分析',
   policy: '制度问答',
+  assess: '采购前核查',
   transfer: '调拨建议',
   status: '调拨状态',
 }
@@ -221,6 +223,91 @@ function QueryResult({ job, data }: { job: Job; data: Workspace }) {
           </p>
         ))}
       </details>
+    </section>
+  )
+}
+function PurchaseCheck({
+  check,
+  warehouses,
+  ask,
+}: {
+  check: Assessment
+  warehouses: Workspace['warehouses']
+  ask: (question: string) => void
+}) {
+  const [prices, setPrices] = useState(['', '', ''])
+  const source = check.first_source && warehouses[check.first_source]
+  const [buy, replacement, freight] = prices.map((s) => Math.round(Number(s) * 100))
+  const valid = prices.every((s) => /^\d{1,9}(?:\.\d{1,2})?$/.test(s))
+  const difference = (buy - replacement) * check.first_qty - freight
+  return (
+    <section className="ai-proposal">
+      <div className="ai-numbers">
+        {[
+          ['核查需求', check.need],
+          ['内部可补', check.covered],
+          ['仍需补足', check.uncovered],
+          ['首笔可调', check.first_qty],
+        ].map(([label, qty]) => (
+          <div key={label}>
+            <small>{label}</small>
+            <b>
+              {qty} <em>件</em>
+            </b>
+          </div>
+        ))}
+      </div>
+      {source && check.first_qty > 0 && (
+        <>
+          <details className="purchase-cost">
+            <summary>比较首笔 {check.first_qty} 件的成本（可选）</summary>
+            <p>仅在两种方式都能按期到货时比较。调出仓补回同样库存的成本由你估算，金额仅在本页计算。</p>
+            <div>
+              {['外采到仓价（元/件）', '补回成本（元/件）', '调拨运杂费（元/单）'].map((label, i) => (
+                <label key={label}>
+                  {label}
+                  <input
+                    inputMode="decimal"
+                    value={prices[i]}
+                    maxLength={12}
+                    onChange={(e) => setPrices(prices.map((s, j) => (i === j ? e.target.value : s)))}
+                  />
+                </label>
+              ))}
+            </div>
+            <output>
+              {valid
+                ? difference === 0
+                  ? '两种方式成本相同'
+                  : (difference > 0 ? '调拨' : '外采') + '预计少支出 ' + (Math.abs(difference) / 100).toFixed(2) + ' 元'
+                : '请填入三项非负金额，最多保留两位小数。'}
+            </output>
+          </details>
+          <div className="ai-approve">
+            <small>
+              {source} → {warehouses[check.target]} · 单笔上限 {check.limit} 件
+            </small>
+            <button
+              className="primary"
+              onClick={() =>
+                ask(
+                  '从' +
+                    source +
+                    '向' +
+                    warehouses[check.target] +
+                    '申请调拨 ' +
+                    check.sku +
+                    ' ' +
+                    check.first_qty +
+                    '件',
+                )
+              }
+            >
+              复核并申请 {check.first_qty} 件
+            </button>
+          </div>
+        </>
+      )}
     </section>
   )
 }
@@ -654,6 +741,9 @@ export function Assistant({
                           ? orders.id + ' 已签收入库。'
                           : r.answer || '任务暂时没有返回结果。'}
                       </p>
+                      {r.assessment && (
+                        <PurchaseCheck key={job.id} check={r.assessment} warehouses={data.warehouses} ask={send} />
+                      )}
                       <Proposal job={job} data={data} receive={receive} decide={decide} />
                       <QueryResult key={job.id} job={job} data={data} />
                       {!!r.rules?.hits.length && (

@@ -1,3 +1,4 @@
+import asyncio
 import os
 import time
 
@@ -67,14 +68,22 @@ def test_tenant_rebinding(client, monkeypatch):
 
 
 def test_agent_discussion(client):
-    result = client.post("/api/ask", json={"question": "给杭州仓 SKU-1001 调拨"}).json()["result"]
+    from stockpilot import graph
+
+    question = "给杭州仓 SKU-1001 调拨"
+    default = client.post("/api/ask", json={"question": question}).json()["result"]
+    assert default["strategy"] == "single"
+    assert not any("重新提交" in m["detail"] for m in default["steps"])
+    result = asyncio.run(graph.run(question=question, strategy="multi"))["result"]
+    assert result["strategy"] == "multi" and result["proposal"] == default["proposal"]
     assert result["rules"]["followups"]
     assert {2, 3, 4} <= {hit["section"] for hit in result["rules"]["hits"]}
     assert any("重新提交" in m["detail"] for m in result["steps"])
     assert result["proposal"]["qty"] == 100
 
 
-def test_missing_evidence(client, monkeypatch):
+@pytest.mark.parametrize("question", ["给杭州仓 SKU-1001 调拨", "杭州仓 SKU-1001 采购前核查"])
+def test_missing_evidence(client, monkeypatch, question):
     from stockpilot import agents
 
     original = agents.invoke
@@ -85,8 +94,9 @@ def test_missing_evidence(client, monkeypatch):
         return await original(tool, **params)
 
     monkeypatch.setattr(agents, "invoke", missing)
-    task = client.post("/api/ask", json={"question": "给杭州仓 SKU-1001 调拨"}).json()
+    task = client.post("/api/ask", json={"question": question}).json()
     assert task["status"] == "blocked" and not db.transfers()
+    assert not task["result"].get("assessment")
 
 
 def test_warehouse_roundtrip(client, monkeypatch, warehouse_service):
@@ -183,9 +193,9 @@ def test_sse_progress_and_idempotent_delivery(client):
 
     data = send()
     assert data[0]["id"] == data[-1]["id"] == headers["Idempotency-Key"]
-    assert {"policy_search", "stock_snapshot", "inventory_agent", "risk_agent"} <= {
-        e["step"] for e in data[1:-1]
-    }
+    steps = {e["step"] for e in data[1:-1]}
+    assert {"policy_search", "stock_snapshot", "investigate", "decide"} <= steps
+    assert not any(step.endswith("_agent") for step in steps)
     assert data[-1]["status"] == "approval"
     assert len(send()) == 2 and not db.transfers()
     bad = client.post("/api/ask/stream", json={"question": "广州仓库存"}, headers=headers)

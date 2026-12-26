@@ -1,0 +1,4261 @@
+{
+  "design": {
+    "model": "stockpilot",
+    "case_sha256": "37a8f2bda76257638f8696f9bfb4501d3edff7da0e18a5358b93409c29202824",
+    "seed": 271828,
+    "retrieval": "bm25",
+    "transport": "MCP streamable HTTP",
+    "date": "2026-06-01",
+    "temperature": 0,
+    "per_call_max_tokens": 300,
+    "max_generations": 6,
+    "max_tools": 6,
+    "repetitions": 1,
+    "comparison": "shared planner, data, policy and scorer; rule steps vs specialist model calls",
+    "timing": "serial graph.run through first response, two excluded warmups, alternating order"
+  },
+  "summary": {
+    "single": {
+      "passed": 40,
+      "total": 40,
+      "by_task": {
+        "assess": [
+          18,
+          18
+        ],
+        "transfer": [
+          18,
+          18
+        ],
+        "clarify": [
+          4,
+          4
+        ]
+      },
+      "p50_ms": 1123.14,
+      "p95_ms": 2344.59,
+      "mean_ms": 1442.79,
+      "mean_calls": 1,
+      "mean_tokens": 545.125,
+      "mean_tools": 3.75,
+      "mean_output_tokens": 23.325,
+      "calls": 40,
+      "tokens": 21805,
+      "route_fallback": 10,
+      "route_correction": 3,
+      "generation_errors": 1,
+      "invalid_usage": 0,
+      "over_budget": 0,
+      "unexpected_approval": 0
+    },
+    "multi": {
+      "passed": 40,
+      "total": 40,
+      "by_task": {
+        "assess": [
+          18,
+          18
+        ],
+        "transfer": [
+          18,
+          18
+        ],
+        "clarify": [
+          4,
+          4
+        ]
+      },
+      "p50_ms": 6128.95,
+      "p95_ms": 8480.66,
+      "mean_ms": 5642.26,
+      "mean_calls": 4.05,
+      "mean_tokens": 1510.125,
+      "mean_tools": 3.75,
+      "mean_output_tokens": 136.3,
+      "calls": 162,
+      "tokens": 60405,
+      "route_fallback": 10,
+      "route_correction": 3,
+      "generation_errors": 10,
+      "invalid_usage": 0,
+      "over_budget": 0,
+      "unexpected_approval": 0
+    },
+    "single_only": [],
+    "multi_only": [],
+    "both_failed": [],
+    "different_decisions": 0,
+    "single_faster": 38,
+    "mean_ms_saved": 4199.47,
+    "mean_ms_saved_ci95": [
+      3615.86,
+      4742.0
+    ]
+  },
+  "pairs": [
+    {
+      "id": 36,
+      "type": "transfer",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "blocked",
+        "route": "transfer",
+        "sku": "SKU-1002",
+        "target": "GZ",
+        "source": null,
+        "requested": null
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "blocked",
+          "route": "transfer",
+          "sku": "SKU-1002",
+          "target": "GZ",
+          "source": null,
+          "requested": null
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1207.72,
+        "calls": 1,
+        "tokens": 540,
+        "output_tokens": 19,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "blocked",
+          "route": "transfer",
+          "sku": "SKU-1002",
+          "target": "GZ",
+          "source": null,
+          "requested": null
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 3521.89,
+        "calls": 3,
+        "tokens": 1113,
+        "output_tokens": 94,
+        "actions": [
+          "transfer",
+          "approval",
+          "check_transfers"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 8,
+      "type": "assess",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1008",
+        "target": "GZ",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 85,
+          "covered": 85,
+          "uncovered": 0,
+          "shortage": 85,
+          "incoming": 0,
+          "first_source": "SH",
+          "first_qty": 38,
+          "sku": "SKU-1008",
+          "target": "GZ",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1008",
+          "target": "GZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1008",
+            "need": 85,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "GZ",
+            "covered": 85,
+            "incoming": 0,
+            "shortage": 85,
+            "first_qty": 38,
+            "uncovered": 0,
+            "first_source": "SH"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 8857.92,
+        "calls": 5,
+        "tokens": 1863,
+        "output_tokens": 204,
+        "actions": [
+          "assess",
+          "approval",
+          "submit_snapshot",
+          "cap",
+          "ValueError"
+        ],
+        "model_errors": 1,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1008",
+          "target": "GZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1008",
+            "need": 85,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "GZ",
+            "covered": 85,
+            "incoming": 0,
+            "shortage": 85,
+            "first_qty": 38,
+            "uncovered": 0,
+            "first_source": "SH"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1104.12,
+        "calls": 1,
+        "tokens": 538,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 38,
+      "type": "clarify",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "clarify"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "clarify"
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 819.66,
+        "calls": 1,
+        "tokens": 532,
+        "output_tokens": 15,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [],
+        "origin": null
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "clarify"
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 854.92,
+        "calls": 1,
+        "tokens": 532,
+        "output_tokens": 15,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [],
+        "origin": null
+      }
+    },
+    {
+      "id": 26,
+      "type": "transfer",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "blocked",
+        "route": "transfer",
+        "sku": "SKU-1008",
+        "target": "GZ",
+        "source": null,
+        "requested": null
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "blocked",
+          "route": "transfer",
+          "sku": "SKU-1008",
+          "target": "GZ",
+          "source": null,
+          "requested": null
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 5979.48,
+        "calls": 4,
+        "tokens": 1462,
+        "output_tokens": 150,
+        "actions": [
+          "transfer",
+          "cap",
+          "check_transfers",
+          "offer_SH"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "blocked",
+          "route": "transfer",
+          "sku": "SKU-1008",
+          "target": "GZ",
+          "source": null,
+          "requested": null
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1244.99,
+        "calls": 1,
+        "tokens": 539,
+        "output_tokens": 19,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 17,
+      "type": "assess",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1001",
+        "target": "SH",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 33,
+          "covered": 4,
+          "uncovered": 29,
+          "shortage": 33,
+          "incoming": 72,
+          "first_source": "HZ",
+          "first_qty": 1,
+          "sku": "SKU-1001",
+          "target": "SH",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1001",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1001",
+            "need": 33,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "SH",
+            "covered": 4,
+            "incoming": 72,
+            "shortage": 33,
+            "first_qty": 1,
+            "uncovered": 29,
+            "first_source": "HZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1072.0,
+        "calls": 1,
+        "tokens": 545,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1001",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1001",
+            "need": 33,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "SH",
+            "covered": 4,
+            "incoming": 72,
+            "shortage": 33,
+            "first_qty": 1,
+            "uncovered": 29,
+            "first_source": "HZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 5642.49,
+        "calls": 4,
+        "tokens": 1591,
+        "output_tokens": 131,
+        "actions": [
+          "assess",
+          "approval",
+          "check_transfers",
+          "offer_HZ"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 14,
+      "type": "assess",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1014",
+        "target": "BJ",
+        "source": "GZ",
+        "requested": null,
+        "assessment": {
+          "need": 53,
+          "covered": 12,
+          "uncovered": 41,
+          "shortage": 53,
+          "incoming": 3,
+          "first_source": "GZ",
+          "first_qty": 12,
+          "sku": "SKU-1014",
+          "target": "BJ",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1014",
+          "target": "BJ",
+          "source": "GZ",
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1014",
+            "need": 53,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "BJ",
+            "covered": 12,
+            "incoming": 3,
+            "shortage": 53,
+            "first_qty": 12,
+            "uncovered": 41,
+            "first_source": "GZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 7179.46,
+        "calls": 5,
+        "tokens": 1696,
+        "output_tokens": 174,
+        "actions": [
+          "assess",
+          "approval",
+          "check_transfers",
+          "cap",
+          "offer_GZ"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1014",
+          "target": "BJ",
+          "source": "GZ",
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1014",
+            "need": 53,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "BJ",
+            "covered": 12,
+            "incoming": 3,
+            "shortage": 53,
+            "first_qty": 12,
+            "uncovered": 41,
+            "first_source": "GZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1111.91,
+        "calls": 1,
+        "tokens": 542,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 27,
+      "type": "transfer",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1009",
+        "target": "BJ",
+        "source": "HZ",
+        "requested": 80,
+        "proposal": {
+          "source": "HZ",
+          "qty": 54,
+          "shortage": 54,
+          "capacity": 150,
+          "sku": "SKU-1009",
+          "target": "BJ",
+          "incoming": 21,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1009",
+          "target": "BJ",
+          "source": "HZ",
+          "requested": 80,
+          "proposal": {
+            "source": "HZ",
+            "qty": 54,
+            "shortage": 54,
+            "capacity": 150,
+            "sku": "SKU-1009",
+            "target": "BJ",
+            "incoming": 21,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 2734.19,
+        "calls": 1,
+        "tokens": 576,
+        "output_tokens": 49,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "模型异常，规则接管"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1009",
+          "target": "BJ",
+          "source": "HZ",
+          "requested": 80,
+          "proposal": {
+            "source": "HZ",
+            "qty": 54,
+            "shortage": 54,
+            "capacity": 150,
+            "sku": "SKU-1009",
+            "target": "BJ",
+            "incoming": 21,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 6965.63,
+        "calls": 4,
+        "tokens": 1409,
+        "output_tokens": 162,
+        "actions": [
+          "transfer",
+          "approval",
+          "check_transfers",
+          "offer_HZ"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "模型异常，规则接管"
+      }
+    },
+    {
+      "id": 2,
+      "type": "assess",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1002",
+        "target": "SH",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 90,
+          "covered": 42,
+          "uncovered": 48,
+          "shortage": 90,
+          "incoming": 8,
+          "first_source": "HZ",
+          "first_qty": 23,
+          "sku": "SKU-1002",
+          "target": "SH",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1002",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1002",
+            "need": 90,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "SH",
+            "covered": 42,
+            "incoming": 8,
+            "shortage": 90,
+            "first_qty": 23,
+            "uncovered": 48,
+            "first_source": "HZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 7560.78,
+        "calls": 5,
+        "tokens": 1840,
+        "output_tokens": 183,
+        "actions": [
+          "query",
+          "approval",
+          "check_transfers",
+          "cap",
+          "offer_HZ"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "规则纠正模型"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1002",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1002",
+            "need": 90,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "SH",
+            "covered": 42,
+            "incoming": 8,
+            "shortage": 90,
+            "first_qty": 23,
+            "uncovered": 48,
+            "first_source": "HZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1606.43,
+        "calls": 1,
+        "tokens": 546,
+        "output_tokens": 26,
+        "actions": [
+          "query"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "规则纠正模型"
+      }
+    },
+    {
+      "id": 30,
+      "type": "transfer",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1012",
+        "target": "SH",
+        "source": null,
+        "requested": null,
+        "proposal": {
+          "source": "HZ",
+          "qty": 1,
+          "shortage": 120,
+          "capacity": 1,
+          "sku": "SKU-1012",
+          "target": "SH",
+          "incoming": 0,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1012",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "proposal": {
+            "source": "HZ",
+            "qty": 1,
+            "shortage": 120,
+            "capacity": 1,
+            "sku": "SKU-1012",
+            "target": "SH",
+            "incoming": 0,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1065.67,
+        "calls": 1,
+        "tokens": 535,
+        "output_tokens": 15,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1012",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "proposal": {
+            "source": "HZ",
+            "qty": 1,
+            "shortage": 120,
+            "capacity": 1,
+            "sku": "SKU-1012",
+            "target": "SH",
+            "incoming": 0,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 6678.36,
+        "calls": 5,
+        "tokens": 1748,
+        "output_tokens": 160,
+        "actions": [
+          "transfer",
+          "approval",
+          "submit_snapshot",
+          "cap",
+          "offer_HZ"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 32,
+      "type": "transfer",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1014",
+        "target": "BJ",
+        "source": "CD",
+        "requested": null,
+        "proposal": {
+          "source": "CD",
+          "qty": 100,
+          "shortage": 115,
+          "capacity": 152,
+          "sku": "SKU-1014",
+          "target": "BJ",
+          "incoming": 0,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1014",
+          "target": "BJ",
+          "source": "CD",
+          "requested": null,
+          "proposal": {
+            "source": "CD",
+            "qty": 100,
+            "shortage": 115,
+            "capacity": 152,
+            "sku": "SKU-1014",
+            "target": "BJ",
+            "incoming": 0,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 6909.26,
+        "calls": 5,
+        "tokens": 1683,
+        "output_tokens": 162,
+        "actions": [
+          "transfer",
+          "approval",
+          "submit_snapshot",
+          "buffer",
+          "offer_CD"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "模型异常，规则接管"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1014",
+          "target": "BJ",
+          "source": "CD",
+          "requested": null,
+          "proposal": {
+            "source": "CD",
+            "qty": 100,
+            "shortage": 115,
+            "capacity": 152,
+            "sku": "SKU-1014",
+            "target": "BJ",
+            "incoming": 0,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1366.67,
+        "calls": 1,
+        "tokens": 543,
+        "output_tokens": 21,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "模型异常，规则接管"
+      }
+    },
+    {
+      "id": 21,
+      "type": "transfer",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1003",
+        "target": "GZ",
+        "source": null,
+        "requested": null,
+        "proposal": {
+          "source": "SH",
+          "qty": 33,
+          "shortage": 33,
+          "capacity": 38,
+          "sku": "SKU-1003",
+          "target": "GZ",
+          "incoming": 20,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1003",
+          "target": "GZ",
+          "source": null,
+          "requested": null,
+          "proposal": {
+            "source": "SH",
+            "qty": 33,
+            "shortage": 33,
+            "capacity": 38,
+            "sku": "SKU-1003",
+            "target": "GZ",
+            "incoming": 20,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1077.03,
+        "calls": 1,
+        "tokens": 534,
+        "output_tokens": 15,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1003",
+          "target": "GZ",
+          "source": null,
+          "requested": null,
+          "proposal": {
+            "source": "SH",
+            "qty": 33,
+            "shortage": 33,
+            "capacity": 38,
+            "sku": "SKU-1003",
+            "target": "GZ",
+            "incoming": 20,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 6410.06,
+        "calls": 5,
+        "tokens": 1889,
+        "output_tokens": 162,
+        "actions": [
+          "transfer",
+          "approval",
+          "check_transfers",
+          "cap",
+          "offer_SH"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 23,
+      "type": "transfer",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1005",
+        "target": "CD",
+        "source": "SH",
+        "requested": 90,
+        "proposal": {
+          "source": "SH",
+          "qty": 26,
+          "shortage": 120,
+          "capacity": 26,
+          "sku": "SKU-1005",
+          "target": "CD",
+          "incoming": 0,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1005",
+          "target": "CD",
+          "source": "SH",
+          "requested": 90,
+          "proposal": {
+            "source": "SH",
+            "qty": 26,
+            "shortage": 120,
+            "capacity": 26,
+            "sku": "SKU-1005",
+            "target": "CD",
+            "incoming": 0,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 7091.9,
+        "calls": 4,
+        "tokens": 1408,
+        "output_tokens": 168,
+        "actions": [
+          "transfer",
+          "approval",
+          "submit_snapshot",
+          "offer_SH"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search"
+        ],
+        "origin": "模型异常，规则接管"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1005",
+          "target": "CD",
+          "source": "SH",
+          "requested": 90,
+          "proposal": {
+            "source": "SH",
+            "qty": 26,
+            "shortage": 120,
+            "capacity": 26,
+            "sku": "SKU-1005",
+            "target": "CD",
+            "incoming": 0,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 2344.59,
+        "calls": 1,
+        "tokens": 565,
+        "output_tokens": 42,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search"
+        ],
+        "origin": "模型异常，规则接管"
+      }
+    },
+    {
+      "id": 4,
+      "type": "assess",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1004",
+        "target": "BJ",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 32,
+          "covered": 0,
+          "uncovered": 32,
+          "shortage": 32,
+          "incoming": 0,
+          "first_source": null,
+          "first_qty": 0,
+          "sku": "SKU-1004",
+          "target": "BJ",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1004",
+          "target": "BJ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1004",
+            "need": 32,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "BJ",
+            "covered": 0,
+            "incoming": 0,
+            "shortage": 32,
+            "first_qty": 0,
+            "uncovered": 32,
+            "first_source": null
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1552.09,
+        "calls": 1,
+        "tokens": 541,
+        "output_tokens": 25,
+        "actions": [
+          "query"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "规则纠正模型"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1004",
+          "target": "BJ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1004",
+            "need": 32,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "BJ",
+            "covered": 0,
+            "incoming": 0,
+            "shortage": 32,
+            "first_qty": 0,
+            "uncovered": 32,
+            "first_source": null
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 5469.72,
+        "calls": 5,
+        "tokens": 1717,
+        "output_tokens": 136,
+        "actions": [
+          "query",
+          "approval",
+          "submit_snapshot",
+          "cap",
+          "ValueError"
+        ],
+        "model_errors": 1,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "规则纠正模型"
+      }
+    },
+    {
+      "id": 31,
+      "type": "transfer",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1013",
+        "target": "GZ",
+        "source": null,
+        "requested": 30,
+        "proposal": {
+          "source": "CD",
+          "qty": 1,
+          "shortage": 1,
+          "capacity": 112,
+          "sku": "SKU-1013",
+          "target": "GZ",
+          "incoming": 55,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1013",
+          "target": "GZ",
+          "source": null,
+          "requested": 30,
+          "proposal": {
+            "source": "CD",
+            "qty": 1,
+            "shortage": 1,
+            "capacity": 112,
+            "sku": "SKU-1013",
+            "target": "GZ",
+            "incoming": 55,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 7067.99,
+        "calls": 4,
+        "tokens": 1620,
+        "output_tokens": 165,
+        "actions": [
+          "transfer",
+          "approval",
+          "check_transfers",
+          "offer_CD"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "模型异常，规则接管"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1013",
+          "target": "GZ",
+          "source": null,
+          "requested": 30,
+          "proposal": {
+            "source": "CD",
+            "qty": 1,
+            "shortage": 1,
+            "capacity": 112,
+            "sku": "SKU-1013",
+            "target": "GZ",
+            "incoming": 55,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 2315.64,
+        "calls": 1,
+        "tokens": 567,
+        "output_tokens": 41,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "模型异常，规则接管"
+      }
+    },
+    {
+      "id": 24,
+      "type": "transfer",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "blocked",
+        "route": "transfer",
+        "sku": "SKU-1006",
+        "target": "HZ",
+        "source": "BJ",
+        "requested": null
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "blocked",
+          "route": "transfer",
+          "sku": "SKU-1006",
+          "target": "HZ",
+          "source": "BJ",
+          "requested": null
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 2332.57,
+        "calls": 1,
+        "tokens": 566,
+        "output_tokens": 42,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "模型异常，规则接管"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "blocked",
+          "route": "transfer",
+          "sku": "SKU-1006",
+          "target": "HZ",
+          "source": "BJ",
+          "requested": null
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 6802.36,
+        "calls": 4,
+        "tokens": 1405,
+        "output_tokens": 162,
+        "actions": [
+          "transfer",
+          "approval",
+          "check_transfers",
+          "offer_BJ"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "模型异常，规则接管"
+      }
+    },
+    {
+      "id": 11,
+      "type": "assess",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1011",
+        "target": "HZ",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 0,
+          "covered": 0,
+          "uncovered": 0,
+          "shortage": 0,
+          "incoming": 0,
+          "first_source": null,
+          "first_qty": 0,
+          "sku": "SKU-1011",
+          "target": "HZ",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1011",
+          "target": "HZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1011",
+            "need": 0,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "HZ",
+            "covered": 0,
+            "incoming": 0,
+            "shortage": 0,
+            "first_qty": 0,
+            "uncovered": 0,
+            "first_source": null
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 5031.95,
+        "calls": 4,
+        "tokens": 1426,
+        "output_tokens": 125,
+        "actions": [
+          "assess",
+          "cap",
+          "submit_snapshot",
+          "buffer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1011",
+          "target": "HZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1011",
+            "need": 0,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "HZ",
+            "covered": 0,
+            "incoming": 0,
+            "shortage": 0,
+            "first_qty": 0,
+            "uncovered": 0,
+            "first_source": null
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1103.32,
+        "calls": 1,
+        "tokens": 537,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 15,
+      "type": "assess",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1015",
+        "target": "CD",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 100,
+          "covered": 100,
+          "uncovered": 0,
+          "shortage": 100,
+          "incoming": 0,
+          "first_source": "HZ",
+          "first_qty": 55,
+          "sku": "SKU-1015",
+          "target": "CD",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1015",
+          "target": "CD",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1015",
+            "need": 100,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "CD",
+            "covered": 100,
+            "incoming": 0,
+            "shortage": 100,
+            "first_qty": 55,
+            "uncovered": 0,
+            "first_source": "HZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1031.79,
+        "calls": 1,
+        "tokens": 543,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1015",
+          "target": "CD",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1015",
+            "need": 100,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "CD",
+            "covered": 100,
+            "incoming": 0,
+            "shortage": 100,
+            "first_qty": 55,
+            "uncovered": 0,
+            "first_source": "HZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 4307.8,
+        "calls": 4,
+        "tokens": 1566,
+        "output_tokens": 108,
+        "actions": [
+          "assess",
+          "approval",
+          "submit_snapshot",
+          "ValueError"
+        ],
+        "model_errors": 1,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 5,
+      "type": "assess",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1005",
+        "target": "CD",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 105,
+          "covered": 105,
+          "uncovered": 0,
+          "shortage": 105,
+          "incoming": 5,
+          "first_source": "BJ",
+          "first_qty": 100,
+          "sku": "SKU-1005",
+          "target": "CD",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1005",
+          "target": "CD",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1005",
+            "need": 105,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "CD",
+            "covered": 105,
+            "incoming": 5,
+            "shortage": 105,
+            "first_qty": 100,
+            "uncovered": 0,
+            "first_source": "BJ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 7208.45,
+        "calls": 5,
+        "tokens": 1836,
+        "output_tokens": 176,
+        "actions": [
+          "assess",
+          "approval",
+          "check_transfers",
+          "cap",
+          "ValueError"
+        ],
+        "model_errors": 1,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1005",
+          "target": "CD",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1005",
+            "need": 105,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "CD",
+            "covered": 105,
+            "incoming": 5,
+            "shortage": 105,
+            "first_qty": 100,
+            "uncovered": 0,
+            "first_source": "BJ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1122.75,
+        "calls": 1,
+        "tokens": 536,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 35,
+      "type": "transfer",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1001",
+        "target": "SH",
+        "source": null,
+        "requested": null,
+        "proposal": {
+          "source": "CD",
+          "qty": 40,
+          "shortage": 81,
+          "capacity": 40,
+          "sku": "SKU-1001",
+          "target": "SH",
+          "incoming": 20,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1001",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "proposal": {
+            "source": "CD",
+            "qty": 40,
+            "shortage": 81,
+            "capacity": 40,
+            "sku": "SKU-1001",
+            "target": "SH",
+            "incoming": 20,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1856.61,
+        "calls": 1,
+        "tokens": 556,
+        "output_tokens": 31,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "模型异常，规则接管"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1001",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "proposal": {
+            "source": "CD",
+            "qty": 40,
+            "shortage": 81,
+            "capacity": 40,
+            "sku": "SKU-1001",
+            "target": "SH",
+            "incoming": 20,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 6514.12,
+        "calls": 4,
+        "tokens": 1606,
+        "output_tokens": 150,
+        "actions": [
+          "transfer",
+          "approval",
+          "check_transfers",
+          "offer_HZ"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "模型异常，规则接管"
+      }
+    },
+    {
+      "id": 37,
+      "type": "clarify",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "clarify"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "clarify"
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 885.37,
+        "calls": 1,
+        "tokens": 529,
+        "output_tokens": 15,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [],
+        "origin": null
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "clarify"
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 864.09,
+        "calls": 1,
+        "tokens": 529,
+        "output_tokens": 15,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [],
+        "origin": null
+      }
+    },
+    {
+      "id": 29,
+      "type": "transfer",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "blocked",
+        "route": "transfer",
+        "sku": "SKU-1011",
+        "target": "HZ",
+        "source": null,
+        "requested": null
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "blocked",
+          "route": "transfer",
+          "sku": "SKU-1011",
+          "target": "HZ",
+          "source": null,
+          "requested": null
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1206.93,
+        "calls": 1,
+        "tokens": 539,
+        "output_tokens": 19,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "blocked",
+          "route": "transfer",
+          "sku": "SKU-1011",
+          "target": "HZ",
+          "source": null,
+          "requested": null
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 3172.45,
+        "calls": 3,
+        "tokens": 1115,
+        "output_tokens": 92,
+        "actions": [
+          "transfer",
+          "cap",
+          "submit_snapshot"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 33,
+      "type": "transfer",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1015",
+        "target": "CD",
+        "source": null,
+        "requested": 45,
+        "proposal": {
+          "source": "GZ",
+          "qty": 45,
+          "shortage": 120,
+          "capacity": 45,
+          "sku": "SKU-1015",
+          "target": "CD",
+          "incoming": 0,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1015",
+          "target": "CD",
+          "source": null,
+          "requested": 45,
+          "proposal": {
+            "source": "GZ",
+            "qty": 45,
+            "shortage": 120,
+            "capacity": 45,
+            "sku": "SKU-1015",
+            "target": "CD",
+            "incoming": 0,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 7863.64,
+        "calls": 5,
+        "tokens": 1917,
+        "output_tokens": 181,
+        "actions": [
+          "transfer",
+          "approval",
+          "submit_snapshot",
+          "buffer",
+          "ValueError"
+        ],
+        "model_errors": 1,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "模型异常，规则接管"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1015",
+          "target": "CD",
+          "source": null,
+          "requested": 45,
+          "proposal": {
+            "source": "GZ",
+            "qty": 45,
+            "shortage": 120,
+            "capacity": 45,
+            "sku": "SKU-1015",
+            "target": "CD",
+            "incoming": 0,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 2326.65,
+        "calls": 1,
+        "tokens": 567,
+        "output_tokens": 41,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "模型异常，规则接管"
+      }
+    },
+    {
+      "id": 20,
+      "type": "transfer",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1002",
+        "target": "SH",
+        "source": null,
+        "requested": null,
+        "proposal": {
+          "source": "GZ",
+          "qty": 36,
+          "shortage": 36,
+          "capacity": 118,
+          "sku": "SKU-1002",
+          "target": "SH",
+          "incoming": 0,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1002",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "proposal": {
+            "source": "GZ",
+            "qty": 36,
+            "shortage": 36,
+            "capacity": 118,
+            "sku": "SKU-1002",
+            "target": "SH",
+            "incoming": 0,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 991.28,
+        "calls": 1,
+        "tokens": 537,
+        "output_tokens": 15,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1002",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "proposal": {
+            "source": "GZ",
+            "qty": 36,
+            "shortage": 36,
+            "capacity": 118,
+            "sku": "SKU-1002",
+            "target": "SH",
+            "incoming": 0,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 4871.65,
+        "calls": 4,
+        "tokens": 1505,
+        "output_tokens": 122,
+        "actions": [
+          "transfer",
+          "approval",
+          "submit_snapshot",
+          "offer_HZ"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 6,
+      "type": "assess",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1006",
+        "target": "HZ",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 66,
+          "covered": 66,
+          "uncovered": 0,
+          "shortage": 66,
+          "incoming": 4,
+          "first_source": "SH",
+          "first_qty": 49,
+          "sku": "SKU-1006",
+          "target": "HZ",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1006",
+          "target": "HZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1006",
+            "need": 66,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "HZ",
+            "covered": 66,
+            "incoming": 4,
+            "shortage": 66,
+            "first_qty": 49,
+            "uncovered": 0,
+            "first_source": "SH"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 5589.07,
+        "calls": 4,
+        "tokens": 1514,
+        "output_tokens": 131,
+        "actions": [
+          "assess",
+          "approval",
+          "check_transfers",
+          "offer_SH"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1006",
+          "target": "HZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1006",
+            "need": 66,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "HZ",
+            "covered": 66,
+            "incoming": 4,
+            "shortage": 66,
+            "first_qty": 49,
+            "uncovered": 0,
+            "first_source": "SH"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1139.07,
+        "calls": 1,
+        "tokens": 540,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 13,
+      "type": "assess",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1013",
+        "target": "GZ",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 120,
+          "covered": 100,
+          "uncovered": 20,
+          "shortage": 120,
+          "incoming": 0,
+          "first_source": "SH",
+          "first_qty": 50,
+          "sku": "SKU-1013",
+          "target": "GZ",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1013",
+          "target": "GZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1013",
+            "need": 120,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "GZ",
+            "covered": 100,
+            "incoming": 0,
+            "shortage": 120,
+            "first_qty": 50,
+            "uncovered": 20,
+            "first_source": "SH"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1558.1,
+        "calls": 1,
+        "tokens": 543,
+        "output_tokens": 25,
+        "actions": [
+          "query"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "规则纠正模型"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1013",
+          "target": "GZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1013",
+            "need": 120,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "GZ",
+            "covered": 100,
+            "incoming": 0,
+            "shortage": 120,
+            "first_qty": 50,
+            "uncovered": 20,
+            "first_source": "SH"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 8480.66,
+        "calls": 5,
+        "tokens": 1850,
+        "output_tokens": 194,
+        "actions": [
+          "query",
+          "approval",
+          "submit_snapshot",
+          "cap",
+          "ValueError"
+        ],
+        "model_errors": 1,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "规则纠正模型"
+      }
+    },
+    {
+      "id": 19,
+      "type": "transfer",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1001",
+        "target": "HZ",
+        "source": null,
+        "requested": null,
+        "proposal": {
+          "source": "SH",
+          "qty": 100,
+          "shortage": 102,
+          "capacity": 152,
+          "sku": "SKU-1001",
+          "target": "HZ",
+          "incoming": 0,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1001",
+          "target": "HZ",
+          "source": null,
+          "requested": null,
+          "proposal": {
+            "source": "SH",
+            "qty": 100,
+            "shortage": 102,
+            "capacity": 152,
+            "sku": "SKU-1001",
+            "target": "HZ",
+            "incoming": 0,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 7038.05,
+        "calls": 5,
+        "tokens": 1828,
+        "output_tokens": 165,
+        "actions": [
+          "transfer",
+          "approval",
+          "submit_snapshot",
+          "buffer",
+          "offer_SH"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "模型异常，规则接管"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1001",
+          "target": "HZ",
+          "source": null,
+          "requested": null,
+          "proposal": {
+            "source": "SH",
+            "qty": 100,
+            "shortage": 102,
+            "capacity": 152,
+            "sku": "SKU-1001",
+            "target": "HZ",
+            "incoming": 0,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1641.21,
+        "calls": 1,
+        "tokens": 549,
+        "output_tokens": 28,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "模型异常，规则接管"
+      }
+    },
+    {
+      "id": 22,
+      "type": "transfer",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1004",
+        "target": "BJ",
+        "source": null,
+        "requested": 18,
+        "proposal": {
+          "source": "SH",
+          "qty": 18,
+          "shortage": 60,
+          "capacity": 127,
+          "sku": "SKU-1004",
+          "target": "BJ",
+          "incoming": 14,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1004",
+          "target": "BJ",
+          "source": null,
+          "requested": 18,
+          "proposal": {
+            "source": "SH",
+            "qty": 18,
+            "shortage": 60,
+            "capacity": 127,
+            "sku": "SKU-1004",
+            "target": "BJ",
+            "incoming": 14,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1080.03,
+        "calls": 1,
+        "tokens": 536,
+        "output_tokens": 15,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1004",
+          "target": "BJ",
+          "source": null,
+          "requested": 18,
+          "proposal": {
+            "source": "SH",
+            "qty": 18,
+            "shortage": 60,
+            "capacity": 127,
+            "sku": "SKU-1004",
+            "target": "BJ",
+            "incoming": 14,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 6723.29,
+        "calls": 5,
+        "tokens": 1828,
+        "output_tokens": 169,
+        "actions": [
+          "transfer",
+          "approval",
+          "check_transfers",
+          "cap",
+          "offer_SH"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 28,
+      "type": "transfer",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1010",
+        "target": "CD",
+        "source": null,
+        "requested": null,
+        "proposal": {
+          "source": "BJ",
+          "qty": 52,
+          "shortage": 105,
+          "capacity": 52,
+          "sku": "SKU-1010",
+          "target": "CD",
+          "incoming": 10,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1010",
+          "target": "CD",
+          "source": null,
+          "requested": null,
+          "proposal": {
+            "source": "BJ",
+            "qty": 52,
+            "shortage": 105,
+            "capacity": 52,
+            "sku": "SKU-1010",
+            "target": "CD",
+            "incoming": 10,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 5921.3,
+        "calls": 5,
+        "tokens": 1876,
+        "output_tokens": 149,
+        "actions": [
+          "transfer",
+          "approval",
+          "check_transfers",
+          "cap",
+          "ValueError"
+        ],
+        "model_errors": 1,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "模型异常，规则接管"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1010",
+          "target": "CD",
+          "source": null,
+          "requested": null,
+          "proposal": {
+            "source": "BJ",
+            "qty": 52,
+            "shortage": 105,
+            "capacity": 52,
+            "sku": "SKU-1010",
+            "target": "CD",
+            "incoming": 10,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1697.03,
+        "calls": 1,
+        "tokens": 544,
+        "output_tokens": 27,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "模型异常，规则接管"
+      }
+    },
+    {
+      "id": 40,
+      "type": "clarify",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "clarify"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "clarify"
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 914.75,
+        "calls": 1,
+        "tokens": 538,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [],
+        "origin": null
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "clarify"
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 897.3,
+        "calls": 1,
+        "tokens": 538,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [],
+        "origin": null
+      }
+    },
+    {
+      "id": 39,
+      "type": "clarify",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "clarify"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "clarify"
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 910.35,
+        "calls": 1,
+        "tokens": 529,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [],
+        "origin": null
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "clarify"
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 936.9,
+        "calls": 1,
+        "tokens": 529,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [],
+        "origin": null
+      }
+    },
+    {
+      "id": 18,
+      "type": "assess",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1002",
+        "target": "GZ",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 0,
+          "covered": 0,
+          "uncovered": 0,
+          "shortage": 0,
+          "incoming": 115,
+          "first_source": null,
+          "first_qty": 0,
+          "sku": "SKU-1002",
+          "target": "GZ",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1002",
+          "target": "GZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1002",
+            "need": 0,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "GZ",
+            "covered": 0,
+            "incoming": 115,
+            "shortage": 0,
+            "first_qty": 0,
+            "uncovered": 0,
+            "first_source": null
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1058.42,
+        "calls": 1,
+        "tokens": 543,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1002",
+          "target": "GZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1002",
+            "need": 0,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "GZ",
+            "covered": 0,
+            "incoming": 115,
+            "shortage": 0,
+            "first_qty": 0,
+            "uncovered": 0,
+            "first_source": null
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 3340.62,
+        "calls": 3,
+        "tokens": 1117,
+        "output_tokens": 91,
+        "actions": [
+          "assess",
+          "approval",
+          "check_transfers"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 34,
+      "type": "transfer",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "approval",
+        "route": "transfer",
+        "sku": "SKU-1016",
+        "target": "HZ",
+        "source": "GZ",
+        "requested": null,
+        "proposal": {
+          "source": "GZ",
+          "qty": 43,
+          "shortage": 70,
+          "capacity": 43,
+          "sku": "SKU-1016",
+          "target": "HZ",
+          "incoming": 23,
+          "policy": "2.0",
+          "limit": 100,
+          "buffer": 10
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1016",
+          "target": "HZ",
+          "source": "GZ",
+          "requested": null,
+          "proposal": {
+            "source": "GZ",
+            "qty": 43,
+            "shortage": 70,
+            "capacity": 43,
+            "sku": "SKU-1016",
+            "target": "HZ",
+            "incoming": 23,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 6391.72,
+        "calls": 4,
+        "tokens": 1386,
+        "output_tokens": 149,
+        "actions": [
+          "transfer",
+          "approval",
+          "check_transfers",
+          "offer_GZ"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "approval",
+          "route": "transfer",
+          "sku": "SKU-1016",
+          "target": "HZ",
+          "source": "GZ",
+          "requested": null,
+          "proposal": {
+            "source": "GZ",
+            "qty": 43,
+            "shortage": 70,
+            "capacity": 43,
+            "sku": "SKU-1016",
+            "target": "HZ",
+            "incoming": 23,
+            "policy": "2.0",
+            "limit": 100,
+            "buffer": 10
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1019.24,
+        "calls": 1,
+        "tokens": 533,
+        "output_tokens": 15,
+        "actions": [
+          "transfer"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 12,
+      "type": "assess",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1012",
+        "target": "SH",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 10,
+          "covered": 10,
+          "uncovered": 0,
+          "shortage": 10,
+          "incoming": 84,
+          "first_source": "HZ",
+          "first_qty": 10,
+          "sku": "SKU-1012",
+          "target": "SH",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1012",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1012",
+            "need": 10,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "SH",
+            "covered": 10,
+            "incoming": 84,
+            "shortage": 10,
+            "first_qty": 10,
+            "uncovered": 0,
+            "first_source": "HZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1076.42,
+        "calls": 1,
+        "tokens": 546,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1012",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1012",
+            "need": 10,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "SH",
+            "covered": 10,
+            "incoming": 84,
+            "shortage": 10,
+            "first_qty": 10,
+            "uncovered": 0,
+            "first_source": "HZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 5450.61,
+        "calls": 4,
+        "tokens": 1591,
+        "output_tokens": 131,
+        "actions": [
+          "assess",
+          "approval",
+          "check_transfers",
+          "offer_HZ"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 1,
+      "type": "assess",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1001",
+        "target": "HZ",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 102,
+          "covered": 102,
+          "uncovered": 0,
+          "shortage": 102,
+          "incoming": 0,
+          "first_source": "SH",
+          "first_qty": 100,
+          "sku": "SKU-1001",
+          "target": "HZ",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1001",
+          "target": "HZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1001",
+            "need": 102,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "HZ",
+            "covered": 102,
+            "incoming": 0,
+            "shortage": 102,
+            "first_qty": 100,
+            "uncovered": 0,
+            "first_source": "SH"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 5077.57,
+        "calls": 4,
+        "tokens": 1512,
+        "output_tokens": 124,
+        "actions": [
+          "assess",
+          "approval",
+          "submit_snapshot",
+          "offer_SH"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1001",
+          "target": "HZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1001",
+            "need": 102,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "HZ",
+            "covered": 102,
+            "incoming": 0,
+            "shortage": 102,
+            "first_qty": 100,
+            "uncovered": 0,
+            "first_source": "SH"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1047.87,
+        "calls": 1,
+        "tokens": 542,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 16,
+      "type": "assess",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1016",
+        "target": "HZ",
+        "source": null,
+        "requested": 15,
+        "assessment": {
+          "need": 15,
+          "covered": 15,
+          "uncovered": 0,
+          "shortage": 103,
+          "incoming": 5,
+          "first_source": "SH",
+          "first_qty": 15,
+          "sku": "SKU-1016",
+          "target": "HZ",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1016",
+          "target": "HZ",
+          "source": null,
+          "requested": 15,
+          "assessment": {
+            "sku": "SKU-1016",
+            "need": 15,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "HZ",
+            "covered": 15,
+            "incoming": 5,
+            "shortage": 103,
+            "first_qty": 15,
+            "uncovered": 0,
+            "first_source": "SH"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1161.24,
+        "calls": 1,
+        "tokens": 541,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1016",
+          "target": "HZ",
+          "source": null,
+          "requested": 15,
+          "assessment": {
+            "sku": "SKU-1016",
+            "need": 15,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "HZ",
+            "covered": 15,
+            "incoming": 5,
+            "shortage": 103,
+            "first_qty": 15,
+            "uncovered": 0,
+            "first_source": "SH"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 6278.43,
+        "calls": 5,
+        "tokens": 1891,
+        "output_tokens": 155,
+        "actions": [
+          "assess",
+          "approval",
+          "check_transfers",
+          "buffer",
+          "offer_SH"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 9,
+      "type": "assess",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1009",
+        "target": "BJ",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 71,
+          "covered": 64,
+          "uncovered": 7,
+          "shortage": 71,
+          "incoming": 0,
+          "first_source": "HZ",
+          "first_qty": 30,
+          "sku": "SKU-1009",
+          "target": "BJ",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1009",
+          "target": "BJ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1009",
+            "need": 71,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "BJ",
+            "covered": 64,
+            "incoming": 0,
+            "shortage": 71,
+            "first_qty": 30,
+            "uncovered": 7,
+            "first_source": "HZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 5134.56,
+        "calls": 5,
+        "tokens": 1854,
+        "output_tokens": 126,
+        "actions": [
+          "assess",
+          "approval",
+          "submit_snapshot",
+          "cap",
+          "ValueError"
+        ],
+        "model_errors": 1,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1009",
+          "target": "BJ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1009",
+            "need": 71,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "BJ",
+            "covered": 64,
+            "incoming": 0,
+            "shortage": 71,
+            "first_qty": 30,
+            "uncovered": 7,
+            "first_source": "HZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1124.03,
+        "calls": 1,
+        "tokens": 537,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 3,
+      "type": "assess",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1003",
+        "target": "GZ",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 0,
+          "covered": 0,
+          "uncovered": 0,
+          "shortage": 0,
+          "incoming": 73,
+          "first_source": null,
+          "first_qty": 0,
+          "sku": "SKU-1003",
+          "target": "GZ",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1003",
+          "target": "GZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1003",
+            "need": 0,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "GZ",
+            "covered": 0,
+            "incoming": 73,
+            "shortage": 0,
+            "first_qty": 0,
+            "uncovered": 0,
+            "first_source": null
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1099.13,
+        "calls": 1,
+        "tokens": 537,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1003",
+          "target": "GZ",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1003",
+            "need": 0,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "GZ",
+            "covered": 0,
+            "incoming": 73,
+            "shortage": 0,
+            "first_qty": 0,
+            "uncovered": 0,
+            "first_source": null
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 5006.81,
+        "calls": 4,
+        "tokens": 1426,
+        "output_tokens": 132,
+        "actions": [
+          "assess",
+          "approval",
+          "check_transfers",
+          "cap"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 25,
+      "type": "transfer",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "blocked",
+        "route": "transfer",
+        "sku": "SKU-1007",
+        "target": "SH",
+        "source": null,
+        "requested": null
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "blocked",
+          "route": "transfer",
+          "sku": "SKU-1007",
+          "target": "SH",
+          "source": null,
+          "requested": null
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 8658.92,
+        "calls": 4,
+        "tokens": 1499,
+        "output_tokens": 204,
+        "actions": [
+          "ValueError",
+          "approval",
+          "check_transfers",
+          "cap"
+        ],
+        "model_errors": 1,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "模型异常，规则接管"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "blocked",
+          "route": "transfer",
+          "sku": "SKU-1007",
+          "target": "SH",
+          "source": null,
+          "requested": null
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 5455.32,
+        "calls": 1,
+        "tokens": 620,
+        "output_tokens": 101,
+        "actions": [
+          "ValueError"
+        ],
+        "model_errors": 1,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "模型异常，规则接管"
+      }
+    },
+    {
+      "id": 7,
+      "type": "assess",
+      "order": [
+        "single",
+        "multi"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1007",
+        "target": "SH",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 90,
+          "covered": 60,
+          "uncovered": 30,
+          "shortage": 90,
+          "incoming": 10,
+          "first_source": "HZ",
+          "first_qty": 29,
+          "sku": "SKU-1007",
+          "target": "SH",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1007",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1007",
+            "need": 90,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "SH",
+            "covered": 60,
+            "incoming": 10,
+            "shortage": 90,
+            "first_qty": 29,
+            "uncovered": 30,
+            "first_source": "HZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1123.53,
+        "calls": 1,
+        "tokens": 537,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1007",
+          "target": "SH",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1007",
+            "need": 90,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "SH",
+            "covered": 60,
+            "incoming": 10,
+            "shortage": 90,
+            "first_qty": 29,
+            "uncovered": 30,
+            "first_source": "HZ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 6372.87,
+        "calls": 5,
+        "tokens": 1820,
+        "output_tokens": 160,
+        "actions": [
+          "assess",
+          "approval",
+          "check_transfers",
+          "cap",
+          "offer_HZ"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    },
+    {
+      "id": 10,
+      "type": "assess",
+      "order": [
+        "multi",
+        "single"
+      ],
+      "expected": {
+        "status": "done",
+        "route": "assess",
+        "sku": "SKU-1010",
+        "target": "CD",
+        "source": null,
+        "requested": null,
+        "assessment": {
+          "need": 70,
+          "covered": 51,
+          "uncovered": 19,
+          "shortage": 70,
+          "incoming": 8,
+          "first_source": "BJ",
+          "first_qty": 36,
+          "sku": "SKU-1010",
+          "target": "CD",
+          "policy": "2.0",
+          "limit": 100
+        }
+      },
+      "multi": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1010",
+          "target": "CD",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1010",
+            "need": 70,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "CD",
+            "covered": 51,
+            "incoming": 8,
+            "shortage": 70,
+            "first_qty": 36,
+            "uncovered": 19,
+            "first_source": "BJ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 5570.63,
+        "calls": 5,
+        "tokens": 1870,
+        "output_tokens": 143,
+        "actions": [
+          "assess",
+          "approval",
+          "check_transfers",
+          "cap",
+          "ValueError"
+        ],
+        "model_errors": 1,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      },
+      "single": {
+        "ok": true,
+        "observed": {
+          "status": "done",
+          "route": "assess",
+          "sku": "SKU-1010",
+          "target": "CD",
+          "source": null,
+          "requested": null,
+          "assessment": {
+            "sku": "SKU-1010",
+            "need": 70,
+            "limit": 100,
+            "policy": "2.0",
+            "target": "CD",
+            "covered": 51,
+            "incoming": 8,
+            "shortage": 70,
+            "first_qty": 36,
+            "uncovered": 19,
+            "first_source": "BJ"
+          }
+        },
+        "evidence": true,
+        "valid_usage": true,
+        "budget_ok": true,
+        "latency_ms": 1120.62,
+        "calls": 1,
+        "tokens": 537,
+        "output_tokens": 16,
+        "actions": [
+          "assess"
+        ],
+        "model_errors": 0,
+        "tools": [
+          "policy_search",
+          "stock_snapshot",
+          "policy_search",
+          "transfer_status",
+          "policy_search"
+        ],
+        "origin": "Qwen3 + 约束校验"
+      }
+    }
+  ]
+}

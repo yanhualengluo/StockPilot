@@ -24,6 +24,7 @@ GROUPS = {"all": "合计", "warehouse": "按仓库", "product": "按商品", "ca
 ROUTES = {
     "query": "查询库存指标和排名",
     "policy": "查制度、审批流程和口径",
+    "assess": "采购前只读核查，能否从其他仓补足，仍缺多少，不申请调拨",
     "transfer": "为缺货仓申请调拨建议",
     "status": "查看调拨单状态",
 }
@@ -31,7 +32,7 @@ ROUTES = {
 
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    route: Literal["query", "policy", "transfer", "status"]
+    route: Literal["query", "policy", "transfer", "assess", "status"]
     metric: Literal["available", "on_hand", "reserved", "incoming", "safety", "shortage", "surplus"] = (
         "available"
     )

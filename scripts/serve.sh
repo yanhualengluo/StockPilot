@@ -3,7 +3,7 @@ set -euo pipefail
 export VLLM_NO_USAGE_STATS=1 HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 args=()
 adapter="${ADAPTER:-.runtime/adapter}"
-if [[ -f "$adapter/adapter_config.json" ]]; then
+if [[ "${CARE_BASE_ONLY:-0}" != 1 && -f "$adapter/adapter_config.json" ]]; then
   rank=$("${ML_PYTHON:-python}" - "$adapter/adapter_config.json" <<'PY'
 import json, sys
 from pathlib import Path
@@ -14,7 +14,7 @@ print(max(8, 1 << (rank - 1).bit_length()))
 PY
 )
   args+=(--enable-lora --lora-modules "stockpilot=$adapter" --max-lora-rank "$rank")
-elif [[ -n "${ADAPTER:-}" ]]; then
+elif [[ "${CARE_BASE_ONLY:-0}" != 1 && -n "${ADAPTER:-}" ]]; then
   echo "Missing adapter_config.json in $adapter" >&2
   exit 1
 fi

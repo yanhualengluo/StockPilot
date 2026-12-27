@@ -5,9 +5,10 @@ from uuid import uuid4
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from .. import db, identity
+from .. import identity
 from .catalog import day
 from .retrieval import match, parts, rule
+from .storage import connect
 
 
 def conflict(text):
@@ -73,13 +74,13 @@ def open_case(ref, problem, issue, actor, key=None):
                 conflict("请求编号已用于其他申请")
             return detail(c, key)
 
-    with db.connect() as c:
+    with connect() as c:
         if result := previous(c):
             return result
         options = parts(c, one(c, "lines", "ref", ref))
     # Do not hold a transaction during inference.
     suggestion = match(problem, options)
-    with db.connect() as c:
+    with connect() as c:
         inserted = c.execute(
             """INSERT INTO care.cases
           (id,ref,issue,problem,owner_name,status,reason,suggestion,opened)
@@ -147,7 +148,7 @@ def inspect(c, ref, code, claimed, today):
     return "review", f"已核对全部包裹。累计申报 {claimed} 件，已补 {prior} 件，本次建议补 {qty} 件。", plan
 
 
-def change(c, key, revision, actor, action, *, code=None, claimed=None, tracking=None):
+def change(c, key, revision, actor, action, *, code=None, claimed=None, tracking=None, occurred=None):
     row = one(c, "cases", "id", key, True)
     state = row["status"]
     if revision != row["revision"]:
@@ -163,7 +164,14 @@ def change(c, key, revision, actor, action, *, code=None, claimed=None, tracking
         state, reason, plan = inspect(c, row["ref"], code, claimed, today)
     elif action == "approve" and state == "review":
         state, reason, fresh = inspect(c, row["ref"], row["code"], row["claimed"], today)
-        if state == "review" and fresh == plan:
+
+        # A different ticket may have reserved pieces from the same bin.
+        # Compare approved terms; use the locked, freshly checked balance for the write.
+        def terms(proposal):
+            return {k: v for k, v in proposal.items() if k not in ("version", "available")}
+
+        if state == "review" and terms(fresh) == terms(plan):
+            plan = fresh
             stock = c.execute(
                 """UPDATE care.stock SET available=available-%s,version=version+1
                 WHERE warehouse=%s AND code=%s AND version=%s AND available>=%s RETURNING available""",
@@ -185,10 +193,13 @@ def change(c, key, revision, actor, action, *, code=None, claimed=None, tracking
     elif action == "close" and state in ("waiting", "clarify", "manual"):
         state, reason = "closed", "已结束核查，未生成补发单。"
     elif action == "ship" and state == "allocated":
-        c.execute("UPDATE care.replacements SET tracking=%s WHERE ticket=%s", (tracking, key))
+        c.execute(
+            "UPDATE care.replacements SET tracking=%s, dispatched_on=%s WHERE ticket=%s",
+            (tracking, occurred or today, key),
+        )
         state, reason = "shipped", "已登记补发运单 " + tracking + "，等待签收。"
     elif action == "receive" and state == "shipped":
-        c.execute("UPDATE care.replacements SET received_on=%s WHERE ticket=%s", (today, key))
+        c.execute("UPDATE care.replacements SET received_on=%s WHERE ticket=%s", (occurred or today, key))
         state, reason = "received", "已登记补发签收，工单完成。"
     else:
         conflict("当前工单状态不允许此操作")

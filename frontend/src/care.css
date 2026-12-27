@@ -660,3 +660,60 @@ div.cs-rank {
 .cs-focus .cs-split > div:nth-child(2) {
   text-align: right;
 }
+.cs-brief {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+.cs-brief strong {
+  font-size: 25px;
+}
+.cs-history-panel .cs-rank {
+  grid-template-columns: 1.3fr 0.8fr 0.9fr 0.8fr;
+}
+.cs-history-panel .cs-log {
+  align-items: center;
+  padding: 13px 0;
+}
+.cs-history-panel select,
+.cs-history-panel p,
+.cs-history-panel .cs-switch {
+  margin: 12px 0;
+}
+.cs-history-panel .cs-switch button {
+  padding: 0 10px;
+}
+.cs-ready {
+  color: #06604b;
+}
+@media (max-width: 960px) {
+  .cs-tabs a svg {
+    display: none;
+  }
+  .cs-bar {
+    gap: 12px;
+  }
+  .cs-tabs {
+    gap: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .cs-tabs {
+    gap: 4px;
+  }
+  .cs-tabs a {
+    font-size: 12px;
+  }
+  .cs-brief {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cs-brief strong {
+    font-size: 20px;
+  }
+  .cs-history-panel .cs-split {
+    flex-wrap: wrap;
+  }
+  .cs-history-panel .cs-switch {
+    flex-wrap: wrap;
+  }
+}

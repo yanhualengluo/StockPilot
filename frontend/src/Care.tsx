@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { api, makeId, time } from './model'
+import { OrderHistory } from './OrderHistory'
 import './care.css'
 
 type Line = {
@@ -115,7 +116,23 @@ export function Care({ hash }: { hash: string }) {
     [filter, pick] = useState(-1),
     [reload, refresh] = useState(0)
   const id = hash.split('/')[1],
-    analysis = hash === '#care-analysis'
+    analysis = hash === '#care-analysis',
+    historical = hash === '#care-history'
+  const [inference, setInference] = useState<{ model: string; available: boolean }>()
+  useEffect(() => {
+    if (!data?.model) return
+    let live = true
+    api<{ model: string; available: boolean }>('care/inference')
+      .then((v) => {
+        if (live) setInference(v)
+      })
+      .catch(() => {
+        if (live) setInference(undefined)
+      })
+    return () => {
+      live = false
+    }
+  }, [data?.model, reload])
   const queryId = useRef(0)
   const activePath = useRef('')
   const params = new URLSearchParams()
@@ -171,7 +188,7 @@ export function Care({ hash }: { hash: string }) {
             StockPilot
           </a>
           <div className="cs-tabs">
-            <a className={analysis ? '' : 'chosen'} href="#care">
+            <a className={analysis || historical ? '' : 'chosen'} href="#care">
               <ClipboardList />
               售后工单
             </a>
@@ -179,13 +196,21 @@ export function Care({ hash }: { hash: string }) {
               <ChartNoAxesCombined />
               质量分析
             </a>
+            <a className={historical ? 'chosen' : ''} href="#care-history">
+              <Clock3 />
+              历史回放
+            </a>
             <a href="#home">
               库存调拨
               <ArrowUpRight />
             </a>
           </div>
           <div className="cs-flex cs-right">
-            {data?.demo && <span className="cs-demo">演示数据</span>}
+            {historical ? (
+              <span className="cs-tag">Olist · 只读</span>
+            ) : (
+              data?.demo && <span className="cs-demo">演示数据</span>
+            )}
             <button className="cs-icon" onClick={() => configure(!settings)} aria-label="访问设置">
               <KeyRound />
             </button>
@@ -238,14 +263,23 @@ export function Care({ hash }: { hash: string }) {
           <>
             <div className="cs-title">
               <div>
-                <h1>{analysis ? '质量分析' : '售后工作台'}</h1>
+                <h1>{historical ? '历史订单回放' : analysis ? '质量分析' : '售后工作台'}</h1>
                 <p>
-                  {analysis ? '按订单全部签收日统计，可追溯到原始工单。' : '家具配件 · 缺件与错件处理'}
-                  <span className="cs-date">{data.today}</span>
+                  {historical
+                    ? 'Olist 历史订单与模拟分箱核查'
+                    : analysis
+                      ? '按订单全部签收日统计，可追溯到原始工单。'
+                      : '家具配件 · 缺件与错件处理'}
+                  {!historical && <span className="cs-date">{data.today}</span>}
+                  {!historical && data.model && (
+                    <span className={inference?.available ? 'cs-ready' : ''}>
+                      　{inference?.available ? inference.model + ' · 在线' : '模型未就绪'}
+                    </span>
+                  )}
                 </p>
               </div>
               <div className="cs-flex">
-                {!analysis && (
+                {!analysis && !historical && (
                   <button
                     disabled={busy}
                     onClick={() => run(async () => refresh((v) => v + 1))}
@@ -269,7 +303,9 @@ export function Care({ hash }: { hash: string }) {
                 </button>
               </div>
             </div>
-            {analysis ? (
+            {historical ? (
+              <OrderHistory />
+            ) : analysis ? (
               <Analysis />
             ) : (
               <>
@@ -381,7 +417,13 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
   function show(t: Ticket) {
     setTicket(t)
     setLine(t.order)
-    select(t.code || (t.issue === 'missing' ? t.suggestion.code : '') || '')
+    select(
+      t.code ||
+        (t.issue === 'missing' && ['名称与别名', '配件编号'].includes(t.suggestion.method || '')
+          ? t.suggestion.code
+          : '') ||
+        '',
+    )
     qty(t.claimed || 1)
     ask(false)
   }
@@ -437,6 +479,7 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
     })
   }
   function changeRef(value: string) {
+    if (value === ref && line) return
     setLine(undefined)
     setRef(value)
     describe('')
@@ -634,6 +677,10 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
                           >
                             <span className="cs-split">
                               <b>{part.name}</b>
+                              {part.code === ticket.suggestion.code &&
+                                ticket.suggestion.method === '模型辅助识别' && (
+                                  <small>模型候选 · 待核实</small>
+                                )}
                               {part.code === code && <Check />}
                             </span>
                             <small>

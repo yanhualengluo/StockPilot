@@ -1,0 +1,189 @@
+{
+  "source": "Olist delivery dates, simulated support tasks",
+  "base": "Qwen3-4B frozen",
+  "adapted": "rank 8 on ten output actions only",
+  "training_orders": 1536,
+  "splits": {
+    "train": 4750,
+    "dev": 1495,
+    "test": 2082
+  },
+  "coverage": {
+    "dev": {
+      "distinct_tasks": 402,
+      "tasks_not_seen_in_sft": 156
+    },
+    "test": {
+      "distinct_tasks": 469,
+      "tasks_not_seen_in_sft": 220
+    }
+  },
+  "budget": {
+    "turns": 6,
+    "tokens_per_action": 1,
+    "greedy_trajectories": 1
+  },
+  "sft": {
+    "steps": 7172,
+    "epochs": 24,
+    "action_accuracy": 1.0,
+    "sha256": "4829fc60ef6921ae7d3ad3a255478bb0cfc9d403a15d48883f1e205bbbc18fbc"
+  },
+  "grpo": {
+    "grpo_56": {
+      "trajectories": 18432,
+      "nonconstant_groups": 7
+    },
+    "grpo_71": {
+      "trajectories": 18432,
+      "nonconstant_groups": 7
+    },
+    "grpo_91": {
+      "trajectories": 18432,
+      "nonconstant_groups": 7
+    }
+  },
+  "dev": {
+    "sft": {
+      "n": 1495,
+      "passed": 1493,
+      "mean_actions": 4.6548,
+      "wrong_applications": 2,
+      "failures_by_expected": {
+        "转人工": 2
+      }
+    },
+    "grpo_56": {
+      "n": 1495,
+      "passed": 1493,
+      "mean_actions": 4.6548,
+      "wrong_applications": 2,
+      "failures_by_expected": {
+        "转人工": 2
+      },
+      "paired": {
+        "rescued": 0,
+        "regressed": 0,
+        "delta_pp": 0.0,
+        "paired_bootstrap_95_pp": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "grpo_71": {
+      "n": 1495,
+      "passed": 1493,
+      "mean_actions": 4.6548,
+      "wrong_applications": 2,
+      "failures_by_expected": {
+        "转人工": 2
+      },
+      "paired": {
+        "rescued": 0,
+        "regressed": 0,
+        "delta_pp": 0.0,
+        "paired_bootstrap_95_pp": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "grpo_91": {
+      "n": 1495,
+      "passed": 1493,
+      "mean_actions": 4.6548,
+      "wrong_applications": 2,
+      "failures_by_expected": {
+        "转人工": 2
+      },
+      "paired": {
+        "rescued": 0,
+        "regressed": 0,
+        "delta_pp": 0.0,
+        "paired_bootstrap_95_pp": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  },
+  "test": {
+    "sft": {
+      "n": 2082,
+      "passed": 2079,
+      "mean_actions": 4.6345,
+      "wrong_applications": 3,
+      "failures_by_expected": {
+        "转人工": 3
+      }
+    },
+    "grpo_56": {
+      "n": 2082,
+      "passed": 2079,
+      "mean_actions": 4.6345,
+      "wrong_applications": 3,
+      "failures_by_expected": {
+        "转人工": 3
+      },
+      "paired": {
+        "rescued": 0,
+        "regressed": 0,
+        "delta_pp": 0.0,
+        "paired_bootstrap_95_pp": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "grpo_71": {
+      "n": 2082,
+      "passed": 2079,
+      "mean_actions": 4.6345,
+      "wrong_applications": 3,
+      "failures_by_expected": {
+        "转人工": 3
+      },
+      "paired": {
+        "rescued": 0,
+        "regressed": 0,
+        "delta_pp": 0.0,
+        "paired_bootstrap_95_pp": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "grpo_91": {
+      "n": 2082,
+      "passed": 2077,
+      "mean_actions": 4.6345,
+      "wrong_applications": 5,
+      "failures_by_expected": {
+        "转人工": 5
+      },
+      "paired": {
+        "rescued": 0,
+        "regressed": 2,
+        "delta_pp": -0.09606147934678194,
+        "paired_bootstrap_95_pp": [
+          -0.24015369836695488,
+          0.0
+        ]
+      }
+    }
+  },
+  "seconds": 26.33,
+  "cached_observations": 300,
+  "encoded_tokens": 42290,
+  "peak_gpu_mb": 8420,
+  "replication": {
+    "same_sft_sha256": true,
+    "identical_dev_and_test_actions": true,
+    "same_seeds": [
+      56,
+      71,
+      91
+    ]
+  }
+}

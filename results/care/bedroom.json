@@ -1,0 +1,43 @@
+{
+  "mode": "In-process FastAPI with local LLM, PostgreSQL and Redis",
+  "real": "One line per delivered Olist bedroom order, delayed delivery triggers simulated B box delay",
+  "simulated": "WD-01 V2 wardrobe, 20 core phrases, independent human confirmation, stock, approvals and carrier events",
+  "orders": 90,
+  "lines": 90,
+  "models": 1,
+  "concurrency": 8,
+  "requests": 494,
+  "counts": {
+    "unmatched": 3,
+    "pending_human_confirmation": 90,
+    "abstained": 11,
+    "duplicate_blocked": 12,
+    "delivered_missing": 83,
+    "passed": 90,
+    "matched": 67,
+    "guessed": 5,
+    "idempotent_retry": 7,
+    "blocked_invalid_component": 4,
+    "rejected": 4,
+    "held_in_transit": 6,
+    "event_retries": 14,
+    "fallback": 4,
+    "found_in_last_box": 3
+  },
+  "replacements": 83,
+  "order_mismatches": 0,
+  "duplicate_shipments": 0,
+  "stock_mismatches": 0,
+  "elapsed_s": 6.56,
+  "cases_per_s": 13.72,
+  "case_ms": {
+    "p50": 527.3,
+    "p95": 728.48
+  },
+  "api_ms": {
+    "p50": 11.1,
+    "p95": 529.27
+  },
+  "errors": [],
+  "model": "qwen-base"
+}

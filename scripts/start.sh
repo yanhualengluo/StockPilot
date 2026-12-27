@@ -24,12 +24,30 @@ fi
 if [[ -x .ml/bin/python ]]; then export ML_PYTHON="${ML_PYTHON:-$PWD/.ml/bin/python}"; fi
 export ML_PYTHON="${ML_PYTHON:-$PWD/.venv/bin/python}"
 export RETRIEVAL="${RETRIEVAL:-bm25}"
-if [[ "${1:-}" == "--full" && -z "${LLM_URL:-}" ]]; then
+mode=${1:-}
+if [[ -z "$mode" && -s .runtime/care-gpu ]]; then
+    gpu=$(<.runtime/care-gpu)
+    if [[ ! "$gpu" =~ ^[0-9]+$ ]]; then echo "无效的售后推理 GPU 编号"; exit 1; fi
+    export GPU_ID="${GPU_ID:-$gpu}"
+    mode=--care
+fi
+if [[ -z "${DATABASE_URL:-}${STOCKPILOT_HOME:-}${CARE_OLIST_DIR:-}" && -f olist-agent/data/raw/olist_orders_dataset.csv ]]; then
+    export CARE_OLIST_DIR="$PWD/olist-agent/data/raw"
+fi
+if [[ "$mode" == "--care" ]]; then
+    export CARE_BASE_ONLY=1 LLM_MODEL="${CARE_MODEL:-qwen-base}"
+    export MODEL_PORT="${MODEL_PORT:-18168}" GPU_UTIL="${GPU_UTIL:-0.53}"
+fi
+if [[ ( "$mode" == "--full" || "$mode" == "--care" ) && -z "${LLM_URL:-}" ]]; then
     export MODEL_PORT="${MODEL_PORT:-18767}" GPU_UTIL="${GPU_UTIL:-0.55}"
     export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="${GPU_ID:-${CUDA_VISIBLE_DEVICES:-0}}"
     export LLM_URL="http://127.0.0.1:$MODEL_PORT/v1"
     if curl --noproxy '*' --fail --silent "$LLM_URL/models" >/dev/null; then echo "模型端口占用。若要复用请指定 LLM_URL。"; exit 1; fi
-    if [[ ! -f "${ADAPTER:-.runtime/adapter}/adapter_config.json" ]]; then export LLM_MODEL=qwen-base; fi
+    if [[ "$mode" == --care ]]; then
+        export CARE_MODEL=qwen-base LLM_MODEL=qwen-base
+    elif [[ ! -f "${ADAPTER:-.runtime/adapter}/adapter_config.json" ]]; then
+        export LLM_MODEL=qwen-base
+    fi
     scripts/serve.sh > .runtime/vllm.log 2>&1 &
     model=$!
     cleanup() {

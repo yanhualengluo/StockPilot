@@ -1,0 +1,120 @@
+{
+  "before_approval_recheck_fix": {
+    "mode": "in-process FastAPI, local PostgreSQL and Redis, no LLM or external calls",
+    "real": "Olist furniture lines; signed later than promised triggers simulated parcel delay",
+    "simulated": "BOM, cartons, claims, costs, approvals, stock, carrier events",
+    "orders": 8327,
+    "lines": 10737,
+    "models": 3192,
+    "concurrency": 12,
+    "requests": 49395,
+    "counts": {
+      "idempotent_retry": 826,
+      "manual_expired": 2496,
+      "passed": 10733,
+      "blocked_invalid_component": 467,
+      "rejected": 382,
+      "event_retries": 1192,
+      "delivered_wrong": 2289,
+      "duplicate_blocked": 949,
+      "delivered_missing": 4520,
+      "held_in_transit": 766,
+      "found_in_last_box": 386,
+      "manual_supply": 660,
+      "version_recheck": 1197,
+      "failed": 4
+    },
+    "replacements": 6809,
+    "order_mismatches": 0,
+    "duplicate_shipments": 0,
+    "stock_mismatches": 0,
+    "elapsed_s": 212.6,
+    "cases_per_s": 50.5,
+    "case_ms": {
+      "p50": 251.11,
+      "p95": 424.14
+    },
+    "api_ms": {
+      "p50": 49.77,
+      "p95": 74.84
+    }
+  },
+  "after": {
+    "mode": "in-process FastAPI, local PostgreSQL and Redis, no LLM or external calls",
+    "real": "Olist furniture lines; signed later than promised triggers simulated parcel delay",
+    "simulated": "BOM, cartons, claims, costs, approvals, stock, carrier events",
+    "orders": 8327,
+    "lines": 10737,
+    "models": 3192,
+    "concurrency": 12,
+    "requests": 48212,
+    "counts": {
+      "idempotent_retry": 826,
+      "blocked_invalid_component": 467,
+      "manual_expired": 2496,
+      "passed": 10737,
+      "rejected": 382,
+      "event_retries": 1192,
+      "delivered_missing": 4521,
+      "duplicate_blocked": 950,
+      "delivered_wrong": 2292,
+      "held_in_transit": 766,
+      "manual_supply": 660,
+      "found_in_last_box": 386
+    },
+    "replacements": 6813,
+    "order_mismatches": 0,
+    "duplicate_shipments": 0,
+    "stock_mismatches": 0,
+    "elapsed_s": 215.56,
+    "cases_per_s": 49.81,
+    "case_ms": {
+      "p50": 259.13,
+      "p95": 418.8
+    },
+    "api_ms": {
+      "p50": 51.54,
+      "p95": 78.35
+    },
+    "errors": []
+  },
+  "release_replication": {
+    "mode": "in-process FastAPI, local PostgreSQL and Redis, no LLM or external calls",
+    "real": "Olist furniture lines; signed later than promised triggers simulated parcel delay",
+    "simulated": "BOM, cartons, claims, costs, approvals, stock, carrier events",
+    "orders": 8327,
+    "lines": 10737,
+    "models": 3192,
+    "concurrency": 12,
+    "requests": 48212,
+    "counts": {
+      "manual_expired": 2496,
+      "passed": 10737,
+      "idempotent_retry": 826,
+      "blocked_invalid_component": 467,
+      "rejected": 382,
+      "event_retries": 1192,
+      "delivered_missing": 4521,
+      "delivered_wrong": 2292,
+      "duplicate_blocked": 950,
+      "held_in_transit": 766,
+      "manual_supply": 660,
+      "found_in_last_box": 386
+    },
+    "replacements": 6813,
+    "order_mismatches": 0,
+    "duplicate_shipments": 0,
+    "stock_mismatches": 0,
+    "elapsed_s": 208.74,
+    "cases_per_s": 51.44,
+    "case_ms": {
+      "p50": 252.49,
+      "p95": 406.48
+    },
+    "api_ms": {
+      "p50": 49.86,
+      "p95": 75.5
+    },
+    "errors": []
+  }
+}

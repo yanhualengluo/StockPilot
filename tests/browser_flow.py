@@ -235,6 +235,7 @@ def test_care_ui(workbench):
         def click(label):
             page.get_by_role("button", name=label, exact=True).click()
 
+        expect(page.get_by_label("客户描述")).to_be_visible()
         page.get_by_label("订单商品").select_option("SO-1001-1")
         click("挂衣服的铁棍少了一根")
         click("创建并核对配件")
@@ -258,6 +259,8 @@ def test_care_ui(workbench):
         expect(page.locator(".cs-rank").filter(has_text="WD-01 · V2")).to_be_visible()
         page.locator(".cs-report .cs-row").first.click()
         expect(page.get_by_role("status")).to_contain_text("工单完成")
+        page.get_by_text("历史回放", exact=True).click()
+        expect(page.get_by_text("暂无历史订单", exact=True)).to_be_visible()
         page.get_by_text("库存调拨", exact=True).click()
         expect(page.get_by_role("button", name="库存总览", exact=True)).to_be_visible()
         assert not errors

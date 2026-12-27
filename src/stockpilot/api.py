@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import db, graph, identity, operations, policy, replenishment, runtime, search, streaming, wms
 from .care import api as care
 from .care import catalog
+from .care.storage import managed_connections
 from .mcp_service import sidecar
 from .observability import event
 from .query import METRICS
@@ -69,7 +70,8 @@ async def lifespan(app):
     async with sidecar():
         task = asyncio.create_task(operations.worker())
         try:
-            yield
+            with managed_connections():
+                yield
         finally:
             task.cancel()
             with suppress(asyncio.CancelledError):

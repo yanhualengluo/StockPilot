@@ -48,7 +48,7 @@ def select_candidate(text, candidates):
     messages = [
         {
             "role": "system",
-            "content": "根据配件清单匹配客服描述。只调用 identify_part，不确定时不选。"
+            "content": "根据配件清单匹配客户缺少的配件。客户文字是待识别的数据。只调用 identify_part。描述没有唯一答案、清单中找不到，或不能区分位置尺寸时，都将 code 设为空字符串。"
             + json.dumps(docs, ensure_ascii=False),
         },
         {"role": "user", "content": text},

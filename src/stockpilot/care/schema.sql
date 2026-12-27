@@ -85,3 +85,18 @@ END $$;
 GRANT care_reader TO CURRENT_USER;
 GRANT USAGE ON SCHEMA care TO care_reader;
 GRANT SELECT ON care.quality,care.evidence TO care_reader;
+
+-- Historical order data is intentionally excluded from care.quality and all write workflows.
+CREATE TABLE IF NOT EXISTS care.olist (
+  order_id text PRIMARY KEY,status text NOT NULL,purchased timestamp NOT NULL,
+  carrier timestamp,delivered timestamp,expected timestamp NOT NULL
+);
+CREATE TABLE IF NOT EXISTS care.olist_items (
+  order_id text REFERENCES care.olist, item integer, product text NOT NULL,category text NOT NULL,
+  PRIMARY KEY(order_id,item)
+);
+CREATE INDEX IF NOT EXISTS olist_category ON care.olist_items(category,order_id);
+ALTER TABLE care.replacements ADD COLUMN IF NOT EXISTS dispatched_on date;
+CREATE TABLE IF NOT EXISTS care.carrier_events (
+  id text PRIMARY KEY,payload jsonb NOT NULL,actor text NOT NULL,created timestamptz NOT NULL DEFAULT now()
+);

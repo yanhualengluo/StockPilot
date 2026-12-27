@@ -6,8 +6,8 @@ from typing import Literal
 
 from pydantic import Field
 
-from .. import db
 from .catalog import Body, Key, Name, day
+from .storage import connect
 
 METRICS = {
     "reported": ("缺件投诉率", "(?:缺件投诉|缺件反馈|缺件申报)率?", "reported", "有缺件申报的订单"),
@@ -148,7 +148,7 @@ def compile_query(plan):
 
 
 def analyze(q, previous):
-    with db.connect() as c:
+    with connect() as c:
         c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         c.execute("SET LOCAL ROLE care_reader")
         c.execute("SET LOCAL search_path=pg_catalog")

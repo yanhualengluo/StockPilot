@@ -8,6 +8,14 @@ from stockpilot import db
 from stockpilot.care import fixtures
 
 BASE = "/api/care"
+PARCEL_EVENT = {
+    "kind": "parcel_delivered",
+    "event": "E1",
+    "ref": "SO-1002-1",
+    "box": "B",
+    "tracking": "YT1002B",
+    "occurred": "2026-06-01",
+}
 
 
 @pytest.fixture
@@ -111,6 +119,7 @@ def test_concurrent_requests_and_partial_claims(care):
 def test_model_arg_validation_and_fallback(care, monkeypatch):
     from stockpilot import llm
 
+    assert care.get(BASE + "/inference").json() == {"model": None, "available": False}
     monkeypatch.setenv("LLM_URL", "http://example.invalid")
 
     def infer(messages, functions, model):
@@ -121,6 +130,14 @@ def test_model_arg_validation_and_fallback(care, monkeypatch):
 
     monkeypatch.setattr(llm, "complete", infer)
     assert new(care, problem="柜子宽的一边没法悬挂衣服").json()["suggestion"]["code"] is None
+
+    monkeypatch.setattr(llm, "complete", lambda *args, **kw: {"route": "identify_part", "code": "P201"})
+    t = new(care, "guess", problem="挂衣服用的管子没给").json()
+    assert t["suggestion"]["code"] == "P201" and t["code"] is None
+    assert t["status"] == "clarify" and t["replacement"] is None
+    assert act(care, "guess", "decision", 1, approve=True).status_code == 409
+    corrected = confirm(care, "guess", "P202").json()
+    assert corrected["status"] == "review" and corrected["code"] == "P202"
 
     def offline(*args, **kwargs):
         raise ValueError("unavailable")
@@ -182,6 +199,8 @@ def test_approval_access_and_rejection(care, monkeypatch):
     monkeypatch.setenv("REVIEW_KEY", "review")
     assert act(care, "issue", "decision", 2, approve=True).status_code == 403
     assert care.post(BASE + "/intake", json={}).status_code == 403
+    assert care.get(BASE + "/history").status_code == 200
+    assert care.post(BASE + "/logistics", json=PARCEL_EVENT).status_code == 403
     response = care.post(
         BASE + "/cases/issue/decision",
         json={"approve": False, "revision": 2},
@@ -228,4 +247,48 @@ def test_care_permissions(care, monkeypatch):
     assert new(care, "another").status_code == 403
     assert query(care, "缺件率").status_code == 403
     assert care.post(BASE + "/intake", json={}).status_code == 403
+    assert care.get(BASE + "/history").status_code == 403
+    assert care.post(BASE + "/logistics", json=PARCEL_EVENT).status_code == 403
     assert act(care, "issue", "decision", 2, approve=True).json()["status"] == "allocated"
+
+
+def test_concurrent_stock_consumption_only_rechecks_approved_terms(care):
+    for key, ref in (("first", "SO-1001-1"), ("second", "SO-2004-1")):
+        new(care, key, ref)
+        assert confirm(care, key).json()["status"] == "review"
+    for key in ("first", "second"):
+        assert act(care, key, "decision", 2, approve=True).json()["status"] == "allocated"
+    new(care, "third", "SO-2002-1")
+    confirm(care, "third")
+    with db.connect() as c:
+        c.execute("UPDATE care.stock SET unit_fen=unit_fen+1 WHERE code='P201'")
+    assert act(care, "third", "decision", 2, approve=True).json()["status"] == "review"
+
+
+def test_replayed_delivery_updates(care):
+    def send(**event):
+        return care.post(BASE + "/logistics", json={"occurred": "2026-06-01", **event})
+
+    parcel = {
+        "kind": "parcel_delivered",
+        "ref": "SO-1002-1",
+        "event": "EP1",
+        "box": "B",
+        "tracking": "YT1002B",
+    }
+    assert send(**dict(parcel, tracking="bad")).status_code == 409
+    assert send(**parcel).json()["applied"]
+    assert not send(**parcel).json()["applied"]
+    assert send(**dict(parcel, box="A")).status_code == 409
+    new(care)
+    confirm(care)
+    act(care, "issue", "decision", 2, approve=True)
+    arrival = {"kind": "received", "ticket": "issue", "event": "ER1", "tracking": "TRACK"}
+    assert send(**arrival).status_code == 409
+    assert send(**arrival, occurred="2026-06-02").status_code == 422
+    assert send(**arrival, occurred="2026-05-31").status_code == 409
+    assert send(**dict(arrival, kind="dispatched", event="ES1")).json()["applied"]
+    assert send(**dict(arrival, tracking="bad")).status_code == 409
+    assert send(**arrival).json()["applied"]
+    assert not send(**arrival).json()["applied"]
+    assert care.get(BASE + "/cases/issue").json()["status"] == "received"

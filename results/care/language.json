@@ -1,0 +1,23 @@
+{
+  "model": "qwen-base",
+  "concurrency": 8,
+  "elapsed_s": 35.25,
+  "synthetic_core_phrases": 20,
+  "requests": 640,
+  "clear": {
+    "correct": 498,
+    "no_match": 14
+  },
+  "ambiguous": {
+    "correct_abstention": 80,
+    "guessed_when_unclear": 32,
+    "invalid_response_or_fallback": 16
+  },
+  "ms": {
+    "50": 436.36,
+    "95": 497.11
+  },
+  "http_200": 640,
+  "base": "Qwen3-4B",
+  "simulated": "WD-01 V2 catalog, 32 variants per core phrase"
+}

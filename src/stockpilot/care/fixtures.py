@@ -7,9 +7,7 @@ from psycopg.types.json import Jsonb
 from .catalog import Intake, day, ingest
 
 
-def seed(c):
-    today = day()
-
+def example_products():
     def part(code, name, aliases, description, qty, box, cost):
         return {
             "code": code,
@@ -81,6 +79,13 @@ def seed(c):
             part("D102", "连接件", ["角码", "连接件"], "第 5 页，连接桌面和桌腿。", 8, "A", 300),
         ],
     }
+
+    return a, b, d
+
+
+def seed(c):
+    today = day()
+    a, b, d = example_products()
 
     def line(n, p, age, wh="杭州仓", split=False):
         return {

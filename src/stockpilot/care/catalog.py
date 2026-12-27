@@ -158,3 +158,10 @@ def init():
             from .fixtures import seed
 
             seed(c)
+
+        if (source := os.getenv("CARE_OLIST_DIR")) and not c.execute(
+            "SELECT 1 FROM care.olist LIMIT 1"
+        ).fetchone():
+            from .history import load
+
+            load(c, source)

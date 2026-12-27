@@ -342,3 +342,15 @@ def test_replenishment_csv_is_read_only(client):
     ):
         assert client.post(url, json={"deadline": 12, "sheet": bad}).status_code == 422
     assert before == totals() and client.get("/api/workspace").json()["tasks"] == []
+
+
+def test_rate_limit_refills_gradually(client):
+    from stockpilot import db, operations
+
+    def send():
+        return operations.permitted("refill", 2, 60000)
+
+    assert send() and send() and not send()
+    # Simulate half a minute without slowing the test.
+    db.cache().hincrby("sp:limit:v2:refill", "at", -30000)
+    assert send() and not send()

@@ -762,3 +762,17 @@ div.cs-rank {
     padding: 10px 12px;
   }
 }
+.cs-trend {
+  border-top: 1px solid var(--edge);
+  padding: 16px 0 0;
+  font-size: 14px;
+}
+.cs-series {
+  max-height: 200px;
+  overflow-y: auto;
+  font-variant-numeric: tabular-nums;
+}
+.cs-series .cs-split {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--edge);
+}

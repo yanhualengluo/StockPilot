@@ -79,7 +79,7 @@ def open_case(ref, problem, issue, actor, key=None):
             return result
         options = parts(c, one(c, "lines", "ref", ref))
     # Do not hold a transaction during inference.
-    suggestion = match(problem, options)
+    suggestion = match(problem, options, issue=issue)
     with connect() as c:
         inserted = c.execute(
             """INSERT INTO care.cases
@@ -120,9 +120,10 @@ def replaced(c, ref, code):
     ).fetchone()["qty"]
 
 
-def inspect(c, ref, code, claimed, today):
+def inspect(c, ref, code, claimed, today, *, lock=True):
     # All orders for the same line share this lock, including different case IDs.
-    one(c, "lines", "ref", ref, True)
+    if lock:
+        one(c, "lines", "ref", ref, True)
     line, part = check_part(c, ref, code, claimed)
     if not part["delivered"]:
         return "waiting", f"该配件在 {part['box']} 箱，运单 {part['tracking']} 尚未签收。", None
@@ -139,7 +140,8 @@ def inspect(c, ref, code, claimed, today):
         return "manual", f"超过 {policy['version']} 规定的 {policy['days']} 天，需人工核实。", None
     supply = c.execute(
         """SELECT * FROM care.stock WHERE code=%s AND available>=%s
-        ORDER BY unit_fen::bigint*%s+freight_fen,warehouse LIMIT 1 FOR UPDATE""",
+        ORDER BY unit_fen::bigint*%s+freight_fen,warehouse LIMIT 1"""
+        + (" FOR UPDATE" if lock else ""),
         (code, qty, qty),
     ).fetchone()
     if not supply:

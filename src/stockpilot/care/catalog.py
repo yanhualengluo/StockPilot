@@ -3,8 +3,9 @@
 import os
 from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import db, identity, policy
@@ -26,7 +27,15 @@ class Supply(Body):
     freight_fen: Money
 
 
+class Specification(Body):
+    length_mm: int | None = Field(default=None, ge=1, le=100000, strict=True)
+    side: Literal["左", "右"] | None = None
+    compartment: Literal["宽", "窄"] | None = None
+    thread: str | None = Field(default=None, pattern=r"^M[0-9]{1,3}(?:[.][0-9]+)?$")
+
+
 class Part(Body):
+    spec: Specification = Field(default_factory=Specification)
     code: Key
     name: Name
     aliases: list[Name] = Field(default_factory=list, max_length=20)
@@ -112,8 +121,15 @@ def ingest(c, data: Intake):
             ).fetchone():
                 raise ValueError(f"配件 {p.code} 的信息和已有资料冲突")
             c.execute(
-                "INSERT INTO care.bom VALUES (%s,%s,%s,%s,%s)",
-                (item.model, item.edition, p.code, p.box, p.pieces),
+                "INSERT INTO care.bom(model,edition,code,box,pieces,spec) VALUES (%s,%s,%s,%s,%s,%s)",
+                (
+                    item.model,
+                    item.edition,
+                    p.code,
+                    p.box,
+                    p.pieces,
+                    Jsonb(p.spec.model_dump(exclude_none=True)),
+                ),
             )
             for stock in p.initial_stock:
                 c.execute(

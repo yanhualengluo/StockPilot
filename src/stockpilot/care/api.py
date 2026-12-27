@@ -152,10 +152,12 @@ def routes(reviewer):
             return cases.detail(c, key)
 
     @router.post("/cases/{key}/advice")
-    def suggest(key: Key, body: Confirm, actor: str = Depends(analyst)):
+    def suggest(
+        key: Key, body: Confirm, strategy: Literal["rules", "grpo"] = "rules", actor: str = Depends(analyst)
+    ):
         with connect() as c:
             c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-            return advice.preview(c, key, **body.model_dump())
+            return advice.preview(c, key, strategy=strategy, **body.model_dump())
 
     @router.post("/cases/{key}/confirm")
     def confirm(key: Key, body: Confirm, actor: str = Depends(analyst)):

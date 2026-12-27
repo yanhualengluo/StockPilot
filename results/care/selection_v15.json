@@ -1,0 +1,348 @@
+{
+  "baseline": "v1.4.0",
+  "candidate": "v1.5.0",
+  "scope": "Local development probes, not production metrics. Olist provides historical order and delivery dates only.",
+  "functional": {
+    "conditions": "evals/care_comparison.py. Same synthetic inputs, no model. Correct includes withholding when required. Mocked OIDC identities behind one IP. Preview uses fixed stock, delivery and prior-replacement combinations with pre-existing GRPO seed 56, no training.",
+    "before": {
+      "missing": {
+        "n": 25,
+        "correct": 14,
+        "wrong_nonempty": 0
+      },
+      "wrong": {
+        "n": 8,
+        "correct": 1,
+        "wrong_nonempty": 2
+      },
+      "analysis": {
+        "n": 19,
+        "correct": 10,
+        "wrong_nonempty": 3
+      },
+      "same_ip_4_authenticated_staff_20_requests_each": {
+        "200": 60,
+        "429": 20
+      }
+    },
+    "after": {
+      "missing": {
+        "n": 25,
+        "correct": 25,
+        "wrong_nonempty": 0
+      },
+      "wrong": {
+        "n": 8,
+        "correct": 8,
+        "wrong_nonempty": 0
+      },
+      "analysis": {
+        "n": 19,
+        "correct": 19,
+        "wrong_nonempty": 0
+      },
+      "same_ip_4_authenticated_staff_20_requests_each": {
+        "200": 80
+      },
+      "preview": {
+        "common": {
+          "n": 328,
+          "rules_correct": 328,
+          "grpo_correct": 324,
+          "grpo_blocked": 4
+        },
+        "larger_claims": {
+          "n": 176,
+          "rules_correct": 176,
+          "grpo_unsupported": 176
+        }
+      }
+    },
+    "local_json_slot_parser": {
+      "model": "qwen-base",
+      "n": 19,
+      "correct": 5,
+      "wrong_nonempty": 14,
+      "elapsed_s": 16.28
+    },
+    "slot_scoring": "evals/care_slots.py. One Qwen3-4B JSON schema prompt. Exact metric, dimension, period, grain, order and day count, or rejection. No SQL execution."
+  },
+  "part_language": {
+    "conditions": "evals/care_language.py. 20 synthetic meanings x 32 wrappers, seed 201, 8 workers, local vLLM Qwen3-4B, temperature 0, no thinking, at most one call per item and 300 output tokens. Same BOM, using v1.4.0 or v1.5.0 match with either original tool or constrained choice select_candidate. Latencies are in-process per description, local cache and hardware dependent.",
+    "api_post_200": 2432,
+    "sequence": [
+      "baseline_tool",
+      "baseline_choice",
+      "bom_tool",
+      "bom_choice"
+    ],
+    "runs": {
+      "baseline_tool": {
+        "model": "qwen-base",
+        "concurrency": 8,
+        "elapsed_s": 36.1,
+        "synthetic_core_phrases": 20,
+        "requests": 640,
+        "methods": {
+          "模型辅助识别": 529,
+          "模型未能确认": 96,
+          "模型不可用，按说明书核对": 15
+        },
+        "model_attempts": 640,
+        "clear": {
+          "correct": 497,
+          "no_match": 15
+        },
+        "ambiguous": {
+          "correct_abstention": 81,
+          "guessed_when_unclear": 32,
+          "invalid_response_or_fallback": 15
+        },
+        "ms": {
+          "50": 450.29,
+          "95": 499.72
+        }
+      },
+      "baseline_choice": {
+        "model": "qwen-base",
+        "concurrency": 8,
+        "elapsed_s": 10.12,
+        "synthetic_core_phrases": 20,
+        "requests": 640,
+        "methods": {
+          "模型辅助识别": 520,
+          "模型未能确认": 120
+        },
+        "model_attempts": 640,
+        "clear": {
+          "correct": 488,
+          "no_match": 24
+        },
+        "ambiguous": {
+          "correct_abstention": 96,
+          "guessed_when_unclear": 32
+        },
+        "ms": {
+          "50": 132.47,
+          "95": 155.42
+        }
+      },
+      "bom_tool": {
+        "model": "qwen-base",
+        "concurrency": 8,
+        "elapsed_s": 32.59,
+        "synthetic_core_phrases": 20,
+        "requests": 640,
+        "methods": {
+          "规格与位置": 64,
+          "模型辅助识别": 429,
+          "模型未能确认": 136,
+          "模型不可用，按说明书核对": 11
+        },
+        "model_attempts": 576,
+        "clear": {
+          "correct": 493,
+          "no_match": 19
+        },
+        "ambiguous": {
+          "correct_abstention": 117,
+          "invalid_response_or_fallback": 11
+        },
+        "ms": {
+          "50": 451.24,
+          "95": 497.7
+        }
+      },
+      "bom_choice": {
+        "model": "qwen-base",
+        "concurrency": 8,
+        "elapsed_s": 10.09,
+        "synthetic_core_phrases": 20,
+        "requests": 640,
+        "methods": {
+          "规格与位置": 64,
+          "模型辅助识别": 435,
+          "模型未能确认": 141
+        },
+        "model_attempts": 576,
+        "clear": {
+          "correct": 499,
+          "no_match": 13
+        },
+        "ambiguous": {
+          "correct_abstention": 128
+        },
+        "ms": {
+          "50": 141.87,
+          "95": 174.13
+        }
+      }
+    },
+    "paired_correct_including_explicit_abstentions": {
+      "baseline_tool_to_bom_choice": {
+        "clear": {
+          "both": 491,
+          "lost": 6,
+          "neither": 7,
+          "gained": 8
+        },
+        "ambiguous": {
+          "gained": 47,
+          "both": 81
+        }
+      },
+      "baseline_choice_to_bom_choice": {
+        "clear": {
+          "both": 486,
+          "neither": 11,
+          "gained": 13,
+          "lost": 2
+        },
+        "ambiguous": {
+          "gained": 32,
+          "both": 96
+        }
+      },
+      "bom_tool_to_bom_choice": {
+        "clear": {
+          "both": 489,
+          "lost": 4,
+          "neither": 9,
+          "gained": 10
+        },
+        "ambiguous": {
+          "both": 117,
+          "gained": 11
+        }
+      }
+    },
+    "second_observation": {
+      "before": {
+        "model": "qwen-base",
+        "concurrency": 8,
+        "elapsed_s": 37.97,
+        "synthetic_core_phrases": 20,
+        "requests": 640,
+        "clear": {
+          "correct": 497,
+          "no_match": 15
+        },
+        "ambiguous": {
+          "correct_abstention": 80,
+          "guessed_when_unclear": 32,
+          "invalid_response_or_fallback": 16
+        },
+        "ms": {
+          "50": 465.87,
+          "95": 556.45
+        }
+      },
+      "after": {
+        "model": "qwen-base",
+        "concurrency": 8,
+        "elapsed_s": 9.02,
+        "synthetic_core_phrases": 20,
+        "requests": 640,
+        "methods": {
+          "规格与位置": 64,
+          "模型辅助识别": 437,
+          "模型未能确认": 139
+        },
+        "model_attempts": 576,
+        "clear": {
+          "correct": 501,
+          "no_match": 11
+        },
+        "ambiguous": {
+          "correct_abstention": 128
+        },
+        "ms": {
+          "50": 128.04,
+          "95": 155.01
+        }
+      }
+    },
+    "limitations": "Shared templates are correlated. Do not infer real-world accuracy or statistical significance from these counts. The live model can vary across runs."
+  },
+  "replay": {
+    "mode": "in-process FastAPI, local PostgreSQL and Redis, no LLM or external calls",
+    "real": "Olist furniture lines; signed later than promised triggers simulated parcel delay",
+    "simulated": "BOM, cartons, claims, costs, approvals, stock, carrier events",
+    "orders": 8327,
+    "lines": 10737,
+    "models": 3192,
+    "concurrency": 12,
+    "requests": 48212,
+    "counts": {
+      "idempotent_retry": 826,
+      "manual_expired": 2496,
+      "passed": 10737,
+      "blocked_invalid_component": 467,
+      "rejected": 382,
+      "delivered_wrong": 2292,
+      "delivered_missing": 4521,
+      "event_retries": 1192,
+      "duplicate_blocked": 950,
+      "held_in_transit": 766,
+      "manual_supply": 660,
+      "found_in_last_box": 386
+    },
+    "replacements": 6813,
+    "order_mismatches": 0,
+    "duplicate_shipments": 0,
+    "stock_mismatches": 0,
+    "elapsed_s": 208.5,
+    "cases_per_s": 51.5,
+    "case_ms": {
+      "p50": 251.99,
+      "p95": 401.57
+    },
+    "api_ms": {
+      "p50": 49.91,
+      "p95": 74.94
+    },
+    "errors": []
+  },
+  "bedroom_model": {
+    "mode": "In-process FastAPI with local LLM, PostgreSQL and Redis",
+    "real": "One line per delivered Olist bedroom order, delayed delivery triggers simulated B box delay",
+    "simulated": "WD-01 V2 wardrobe, 20 core phrases, independent human confirmation, stock, approvals and carrier events",
+    "orders": 90,
+    "lines": 90,
+    "models": 1,
+    "concurrency": 8,
+    "requests": 494,
+    "counts": {
+      "model_attempts": 82,
+      "abstained": 20,
+      "pending_human_confirmation": 90,
+      "duplicate_blocked": 12,
+      "delivered_missing": 83,
+      "passed": 90,
+      "matched": 69,
+      "idempotent_retry": 7,
+      "blocked_invalid_component": 4,
+      "rejected": 4,
+      "held_in_transit": 6,
+      "event_retries": 14,
+      "unmatched": 1,
+      "found_in_last_box": 3
+    },
+    "replacements": 83,
+    "order_mismatches": 0,
+    "duplicate_shipments": 0,
+    "stock_mismatches": 0,
+    "elapsed_s": 2.54,
+    "cases_per_s": 35.5,
+    "case_ms": {
+      "p50": 212.45,
+      "p95": 378.2
+    },
+    "api_ms": {
+      "p50": 21.48,
+      "p95": 151.09
+    },
+    "errors": [],
+    "model": "qwen-base"
+  }
+}

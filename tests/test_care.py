@@ -122,18 +122,21 @@ def test_model_arg_validation_and_fallback(care, monkeypatch):
     assert care.get(BASE + "/inference").json() == {"model": None, "available": False}
     monkeypatch.setenv("LLM_URL", "http://example.invalid")
 
-    def infer(messages, functions, model):
-        codes = functions[0]["function"]["parameters"]["properties"]["code"]["enum"]
+    def infer(messages, choices, model):
+        codes = choices
+        assert "UNKNOWN" in choices
         assert "P201" in codes and "P101" not in codes
         assert "SO-1001" not in str(messages)
-        return {"route": "identify_part", "code": "P101"}
+        return "P101"
 
     monkeypatch.setattr(llm, "complete", infer)
     assert new(care, problem="柜子宽的一边没法悬挂衣服").json()["suggestion"]["code"] is None
 
-    monkeypatch.setattr(llm, "complete", lambda *args, **kw: {"route": "identify_part", "code": "P201"})
-    t = new(care, "guess", problem="挂衣服用的管子没给").json()
-    assert t["suggestion"]["code"] == "P201" and t["code"] is None
+    monkeypatch.setattr(llm, "complete", lambda *args, **kw: "P201")
+    assert new(care, "ambiguous", problem="挂衣服用的管子没给").json()["suggestion"]["code"] is None
+    monkeypatch.setattr(llm, "complete", lambda *args, **kw: "P203")
+    t = new(care, "guess", problem="柜门里面可以活动的五金没给").json()
+    assert t["suggestion"]["code"] == "P203" and t["code"] is None
     assert t["status"] == "clarify" and t["replacement"] is None
     assert act(care, "guess", "decision", 1, approve=True).status_code == 409
     corrected = confirm(care, "guess", "P202").json()
@@ -292,3 +295,104 @@ def test_replayed_delivery_updates(care):
     assert send(**arrival).json()["applied"]
     assert not send(**arrival).json()["applied"]
     assert care.get(BASE + "/cases/issue").json()["status"] == "received"
+
+
+def test_match_dimensions_and_expected_not_received(care, monkeypatch):
+    from stockpilot.care import retrieval
+
+    def no_ranking(*args):
+        raise AssertionError("小清单不需要全文排序")
+
+    monkeypatch.setattr(retrieval, "lexical", no_ranking)
+    for i, (text, expected) in enumerate(
+        [
+            ("长挂衣杆没给", "P201"),
+            ("短挂衣杆缺了", "P202"),
+            ("挂衣杆 ４５０ 毫米", "P202"),
+            ("左手边衣通", "P201"),
+            ("九十厘米的横杆", "P201"),
+            ("M6螺钉", "P204"),
+            ("M8螺丝", None),
+            ("M6螺钉和合页都没给", None),
+            ("少P201和短杆", None),
+            ("缺右侧90厘米挂衣杆", None),
+            ("不是螺丝，是合页", "P203"),
+            ("有个东西不知道叫什么", None),
+        ]
+    ):
+        assert new(care, f"spec-{i}", problem=text).json()["suggestion"]["code"] == expected
+    for i, (text, expected) in enumerate(
+        [
+            ("实收P202，应发P201", "P201"),
+            ("要的是短杆，发来了长杆", "P202"),
+            ("收到长杆，发错了", None),
+            ("收到P101", None),
+        ]
+    ):
+        t = new(care, f"wrong-{i}", problem=text, issue="wrong").json()
+        assert t["suggestion"]["code"] == expected
+        assert t["code"] is None and t["status"] == "clarify"
+    with db.connect() as c:
+        c.execute("UPDATE care.bom SET spec='{}'")
+    assert new(care, "legacy", problem="右边的衣通").json()["suggestion"]["code"] == "P202"
+
+
+def test_quality_time_series_and_totals(care):
+    from datetime import date
+
+    from stockpilot.care.analysis import Plan, window
+
+    plan = Plan(metric="missing", period="last_month")
+    assert window(plan, date(2024, 3, 31)) == {
+        "begin": date(2024, 1, 1),
+        "start": date(2024, 2, 1),
+        "end": date(2024, 2, 29),
+    }
+    d = query(care, "上个月各仓库缺件率趋势").json()
+    assert d["params"] == {"begin": "2026-04-01", "start": "2026-05-01", "end": "2026-05-31"}
+    for r in d["rows"]:
+        series = r["series"]
+        assert [p["start"] for p in series] == sorted(p["start"] for p in series)
+        assert sum(p["d"] for p in series) == r["current"]["d"]
+        assert sum(p["n"] for p in series) == r["current"]["n"]
+    week = query(care, "那近7天按周呢", d["plan"]).json()
+    assert week["params"]["start"] == "2026-05-26"
+    assert week["plan"]["grain"] == "week" and week["plan"]["period"] == "rolling"
+    assert {p["start"] for row in week["rows"] for p in row["series"]} == {"2026-05-26"}
+    totals = query(care, "近30天补发费用合计").json()
+    mean = query(care, "近30天平均补发费用").json()["rows"][0]["current"]
+    assert mean["d"] > 1 and totals["rows"][0]["current"]["value"] == mean["n"] / 100
+    assert mean["value"] == round(mean["n"] / mean["d"] / 100, 2)
+    assert query(care, "近30天和上个月缺件率").status_code == 422
+    assert query(care, "近30天按周每天的缺件率").status_code == 422
+    for direction, sign in [("上升最多", 1), ("下降", -1)]:
+        d = query(care, "最近30天哪个仓库缺件率" + direction).json()
+        changes = [(r["current"]["value"] - r["previous"]["value"]) * sign for r in d["rows"]]
+        assert changes == sorted(changes, reverse=True) and all(x > 0 for x in changes)
+        assert all(t["bucket"] in {r["bucket"] for r in d["rows"]} for t in d["cases"])
+        if sign == 1:
+            assert changes
+
+
+def test_verified_staff_buckets_use_route_templates(care, monkeypatch):
+    from stockpilot import identity, operations
+
+    allow = operations.permitted
+    monkeypatch.setattr(identity, "enabled", lambda: True)
+    monkeypatch.setattr(identity, "principal", lambda token: (token, {"analyst"}))
+    monkeypatch.setattr(operations, "permitted", lambda bucket: allow(bucket, 1))
+
+    def post(who, key):
+        return care.post(
+            BASE + f"/cases/{key}/advice",
+            headers={"X-API-Key": who},
+            json={"revision": 1, "code": "P201", "claimed": 1},
+        ).status_code
+
+    assert post("a", "CS-101") == 200
+    assert post("a", "CS-102") == 429
+    assert post("b", "CS-101") == 200
+    assert (
+        care.post(BASE + "/analysis", headers={"X-API-Key": "a"}, json={"question": "缺件率"}).status_code
+        == 200
+    )

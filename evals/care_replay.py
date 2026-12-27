@@ -183,7 +183,9 @@ async def run(app, db, rows, concurrency, bedroom=False):
         assert ticket["status"] == "clarify" and not ticket["replacement"] and not ticket["code"]
         suggestion = ticket["suggestion"]
         if bedroom:
-            if suggestion["method"] not in ("模型辅助识别", "模型未能确认"):
+            if suggestion["method"].startswith("模型"):
+                counts["model_attempts"] += 1
+            if suggestion["method"].startswith("模型不可用"):
                 counts["fallback"] += 1
             elif expected is None:
                 counts["guessed" if suggestion["code"] else "abstained"] += 1

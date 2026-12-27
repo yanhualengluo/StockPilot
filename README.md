@@ -1,14 +1,14 @@
 # StockPilot · 家具售后与质量分析
 
-[售后工作台](http://127.0.0.1:8098/)按订单版本核对配件、分包和历史补发，审批后分配库存。发货和签收支持人工登记或通过 `POST /api/care/logistics` 接收物流事件。[质量分析](http://127.0.0.1:8098/#care-analysis)可查询「近 30 天各仓库缺件投诉率」，追问「按型号呢」，查看口径、SQL 和关联工单。
+[售后工作台](http://127.0.0.1:8098/)按订单版本核对配件、分包和历史补发，审批后分配库存。发货和签收支持人工登记或通过 `POST /api/care/logistics` 接收物流事件。[质量分析](http://127.0.0.1:8098/#care-analysis)可查询「近 30 天各仓库缺件投诉率」，追问「按型号呢」，查看口径、SQL 和关联工单。支持日趋势、周趋势、上个自然月、升降幅排序以及总成本与平均成本。
 
-本地演示可选 SO-1001-1，输入「少了一根挂衣杆」。外部数据库默认不生成售后样例，通过 `POST /api/care/intake` 导入商品、装箱清单、初始库存、政策和订单。首次使用空库演示可设置 `CARE_DEMO=1`。配置 `LLM_URL` 和 `CARE_MODEL` 后，描述无法精确匹配时可用模型辅助选件。默认走编号、别名和说明书关键词检索。
+本地演示可选 SO-1001-1，输入「少了一根挂衣杆」。外部数据库默认不生成售后样例，通过 `POST /api/care/intake` 导入商品、装箱清单、初始库存、政策和订单。首次使用空库演示可设置 `CARE_DEMO=1`。系统先核对应发配件的编号、名称和规格。装箱清单可选填 `spec` 中的长度 `length_mm`、方位 `side`、柜格 `compartment` 和螺纹 `thread`。剩余候选超过 6 件时才用 BM25 缩小范围。配置支持 `structured_outputs.choice` 的本地 vLLM 后，模型可在候选编号中选择或放弃。
 
 将 `CARE_OLIST_DIR` 指向 Olist 的原始 CSV 目录，首次启动后可在[历史回放](http://127.0.0.1:8098/#care-history)核对配送时间。历史订单只读，不参与售后统计。已准备 vLLM 和本地 Qwen3-4B 权重时，可用 `./scripts/start.sh --care` 启动模型辅助识别，候选配件需要人工确认。
 
 运行 `.venv/bin/python evals/care_replay.py --data "$CARE_OLIST_DIR" --out replay.json` 可在隔离库回放家具订单。设置本机 `LLM_URL` 并追加 `--bedroom-model` 可验证卧室家具工单。分箱、客户描述、人工核实、库存和物流回调均为仿真。配件识别和售后动作策略对照的入口分别为 `evals/care_language.py` 和 `training/care_grpo.py`。
 
-在[示例工单 CS-102](http://127.0.0.1:8098/#care/CS-102)点击「查看建议」可核对 GRPO 策略的下一步动作。仅覆盖衣柜、柜体和书桌累计申报 1 至 2 件的情况。建议只读，策略与业务条件冲突时转人工。默认使用导出动作表。训练后运行 `python training/export_care_policy.py --checkpoint .runtime/care-grpo-run/grpo_56.pt` 可同时生成动作表和本地推理缓存，重启后生效。
+在[示例工单 CS-102](http://127.0.0.1:8098/#care/CS-102)点击「查看建议」按实际审批规则只读核查，提交和批准时重新校验。衣柜、柜体或书桌累计申报 1 至 2 件时，可点「对照 RL」查看 GRPO 策略。策略冲突时拦截，默认使用导出动作表。训练后运行 `python training/export_care_policy.py --checkpoint .runtime/care-grpo-run/grpo_56.pt` 可同时生成动作表和本地推理缓存，重启后生效。
 
 原[库存调拨](http://127.0.0.1:8098/#home)与训练实验保留独立入口。
 
@@ -16,7 +16,7 @@
 - **调拨流程**　LangGraph 并行查询库存和制度，再根据安全库存、在途数量和单笔限额计算方案。审批时重新检查库存版本。
 - **模型训练**　支持 Qwen3 LoRA 微调、规划器监督训练、终局 GRPO 和分阶段训练。
 
-**v1.4.0** · [版本记录](CHANGELOG.md)
+**v1.5.0** · [版本记录](CHANGELOG.md)
 
 ## 快速启动
 
@@ -63,7 +63,7 @@ flowchart TD
 
 - **调查**　LangGraph 并行调度库存和制度调查，供给角色选择调出仓，风控角色根据安全库存、在途、调拨上限和证据完整性复核。缺失必要条款时暂停制单。
 - **权限**　MCP 仅提供库存聚合、快照、制度检索和调拨状态查询。用 `MCP_SIDECAR=1` 启动独立工具进程。审批、发货和签收走 FastAPI 的授权接口。服务通过 `POST /api/ask/stream` 返回执行事件。
-- **一致性**　PostgreSQL 保存任务检查点和审批记录。发货时锁定两仓记录并重新校验版本，变更后须重新审批。Redis 承担会话缓存、限流、缺货排行和通知。重试同一请求时复用 `Idempotency-Key`。
+- **一致性**　PostgreSQL 保存任务检查点和审批记录。发货时锁定两仓记录并重新校验版本，变更后须重新审批。Redis 承担会话缓存、限流、缺货排行和通知。POST 请求按已验证的用户和接口限流，共享密钥或匿名模式按 IP 限流。令牌桶容量 60，每秒补 1 个。重试同一请求时复用 `Idempotency-Key`。
 - **身份**　默认使用本机单用户模式。可配置独立的 `API_KEY` 和 `REVIEW_KEY`。对接签名令牌时设置 `OIDC_PUBLIC_KEY_FILE`、`OIDC_ISSUER`、`OIDC_AUDIENCE` 与 `TENANT_ID`，由 analyst 申请、reviewer 初审、supervisor 复核、receiver 签收。分级审批阈值由 `DUAL_APPROVAL_QTY` 配置。每个组织使用独立实例、数据库和 Redis 逻辑库。
 - **独立账本**　可在本机单独运行 `.venv/bin/python -m scripts.wms_demo`。首次启动时使用初始库存建立独立的模拟仓储账本。在启动应用的终端执行 `set -a && source .runtime/wms-client.env && set +a` 后再启动应用。仅用于本机联调。
 

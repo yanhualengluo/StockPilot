@@ -8,7 +8,7 @@ from .observability import generation, traced
 
 
 @traced("qwen", "generation")
-def complete(msgs, functions=None, model=None):
+def complete(msgs, functions=None, model=None, *, choices=None):
     name = model or os.getenv("LLM_MODEL", "stockpilot")
     payload = {
         "model": name,
@@ -17,6 +17,8 @@ def complete(msgs, functions=None, model=None):
         "max_tokens": 300,
         "chat_template_kwargs": {"enable_thinking": False},
     }
+    if choices:
+        payload["structured_outputs"] = {"choice": choices}
     if functions:
         payload.update(tools=functions, tool_choice="auto", parallel_tool_calls=False)
     url = os.environ["LLM_URL"].rstrip("/") + "/chat/completions"
@@ -34,5 +36,5 @@ def complete(msgs, functions=None, model=None):
         call = calls[0]["function"]
         return {"route": call["name"], **json.loads(call["arguments"])}
     if not isinstance(reply.get("content"), str):
-        raise TypeError("模型没有返回 SQL 文本")
+        raise TypeError("模型没有返回文本")
     return re.sub(r"^```(?:sql|postgresql)?\s*|\s*```$", "", reply["content"].strip(), flags=re.IGNORECASE)

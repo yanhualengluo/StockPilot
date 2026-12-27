@@ -1,4 +1,4 @@
-"""Read-only support suggestions from the trained GRPO action head."""
+"""Preview the approval checks without locking stock. GRPO is an optional comparison."""
 
 import json
 import os
@@ -58,13 +58,23 @@ def advise(task):
     }
 
 
-def preview(c, key, revision, code, claimed):
+def preview(c, key, revision, code, claimed, strategy="rules"):
     ticket = cases.one(c, "cases", "id", key)
     if revision != ticket["revision"] or ticket["status"] not in ("clarify", "waiting", "manual", "review"):
         cases.conflict("工单已更新或已结束，请刷新后再核对")
     if ticket["status"] == "review" and (code, claimed) != (ticket["code"], ticket["claimed"]):
         cases.conflict("请按当前待审方案核对")
     ref = ticket["ref"]
+    if strategy == "rules":
+        state, reason, plan = cases.inspect(c, ref, code, claimed, day(), lock=False)
+        label = {"waiting": "等到货", "covered": "已有补发", "manual": "转人工"}
+        return {
+            "source": "rules",
+            "steps": [],
+            "recommendation": f"申请补{plan['qty']}件" if plan else label[state],
+            "blocked": False,
+            "reason": reason,
+        }
     line, part = cases.check_part(c, ref, code, claimed)
     item = {"衣柜": "柜体", "柜体": "柜体", "书桌": "书桌"}.get(line["category"])
     if not item or claimed > 2:

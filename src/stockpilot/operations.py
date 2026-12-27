@@ -9,14 +9,23 @@ from .db import WH, cache, connect
 from .policy import edition
 
 LIMIT_SCRIPT = """
-local n = redis.call('INCR', KEYS[1])
-if n == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
-return n
+local capacity, period = tonumber(ARGV[1]), tonumber(ARGV[2])
+local clock = redis.call('TIME')
+local now = clock[1] * 1000 + math.floor(clock[2] / 1000)
+local state = redis.call('HMGET', KEYS[1], 'balance', 'at')
+local at = tonumber(state[2]) or now
+-- Each request costs one period of credit. Retain partial refills.
+local balance = math.min(capacity * period, (tonumber(state[1]) or capacity * period)
+                        + math.max(0, now - at) * capacity)
+if balance < period then return 0 end
+redis.call('HSET', KEYS[1], 'balance', balance - period, 'at', math.max(now, at))
+redis.call('PEXPIRE', KEYS[1], period)
+return 1
 """
 
 
 def permitted(identity, maximum=60, period_ms=60000):
-    return cache().eval(LIMIT_SCRIPT, 1, "sp:limit:" + identity, period_ms) <= maximum
+    return bool(cache().eval(LIMIT_SCRIPT, 1, "sp:limit:v2:" + identity, maximum, period_ms))
 
 
 def rank_shortages():

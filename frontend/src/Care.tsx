@@ -20,6 +20,10 @@ import {
   Truck,
   X,
 } from 'lucide-react'
+import * as ec from 'echarts/core'
+import { BarChart } from 'echarts/charts'
+import { TooltipComponent, GridComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
 import { api, makeId, time } from './model'
 import { OrderHistory } from './OrderHistory'
 import { CareAdvice } from './CareAdvice'
@@ -37,7 +41,14 @@ type Line = {
   delivered: string | null
 }
 type Order = Line & {
-  parts: { name: string; code: string; box: string; instruction: string; expected: number }[]
+  parts: {
+    name: string
+    code: string
+    box: string
+    instruction: string
+    expected: number
+    spec?: { length_mm?: number; side?: string; compartment?: string; thread?: string }
+  }[]
   parcels: { box: string; tracking: string; delivered: string | null }[]
   policy: { version: string; days: number } | null
   history: { id: string; code: string; status: string; qty?: number; tracking?: string }[]
@@ -689,14 +700,20 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
                           >
                             <span className="cs-split">
                               <b>{part.name}</b>
-                              {part.code === ticket.suggestion.code &&
-                                ticket.suggestion.method === '模型辅助识别' && (
-                                  <small>模型候选 · 待核实</small>
-                                )}
+                              {part.code === ticket.suggestion.code && part.code !== code && (
+                                <small>
+                                  {ticket.suggestion.method === '模型辅助识别' ? '模型候选' : '清单候选'} ·
+                                  待核实
+                                </small>
+                              )}
                               {part.code === code && <Check />}
                             </span>
                             <small>
                               {part.code}　{part.box} 箱 · 应有 {part.expected} 件
+                              {part.spec?.length_mm && ' · ' + part.spec.length_mm + ' mm'}
+                              {part.spec?.thread && ' · ' + part.spec.thread}
+                              {part.spec?.side && ' · ' + part.spec.side + '侧'}
+                              {part.spec?.compartment && ' · ' + part.spec.compartment + '柜'}
                             </small>
                             <p>{part.instruction}</p>
                           </button>
@@ -827,8 +844,16 @@ type Result = {
   unit: string
   sql: string
   params: { start: string; end: string; begin: string }
-  plan: { days: number; category?: string; model?: string; warehouse?: string }
-  rows: { bucket: string; current?: Point; previous?: Point }[]
+  plan: {
+    days: number
+    grain: 'summary' | 'day' | 'week'
+    order: 'value' | 'rise' | 'fall'
+    period: 'rolling' | 'last_month'
+    category?: string
+    model?: string
+    warehouse?: string
+  }
+  rows: { bucket: string; current?: Point; previous?: Point; series: (Point & { start: string })[] }[]
   cases: (Row & { bucket: string; order_no: string })[]
   breakdown: {
     bucket: string
@@ -840,7 +865,91 @@ type Result = {
     waited: number
   }[]
 }
-const sample = ['近30天各仓库缺件率', '按型号看缺件投诉率', '近30天各品类错件率', '各仓库平均补发成本']
+ec.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer])
+function Trend({ data, scope }: { data: Result; scope: string }) {
+  const chartRef = useRef<HTMLDivElement>(null)
+  const row = data.rows.find((r) => r.bucket === scope) || data.rows[0]
+  const weekly = data.plan.grain === 'week'
+  const label = row.bucket + ' · ' + data.metric + (weekly ? '周趋势' : '日趋势')
+  useEffect(() => {
+    if (!chartRef.current) return
+    const chart = ec.init(chartRef.current)
+    const points = new Map(row.series.map((p) => [p.start, p.value]))
+    const dates: string[] = []
+    const d = new Date(data.params.start)
+    while (d.toISOString().slice(0, 10) <= data.params.end) {
+      const date = d.toISOString().slice(0, 10)
+      if (!weekly || d.getUTCDay() === 1 || !dates.length) dates.push(date)
+      d.setUTCDate(d.getUTCDate() + 1)
+    }
+    chart.setOption({
+      animation: false,
+      grid: { top: 12, left: 4, bottom: 8, right: 12, containLabel: true },
+      tooltip: { trigger: 'axis', renderMode: 'richText', axisPointer: { type: 'shadow' } },
+      xAxis: {
+        type: 'category',
+        data: dates,
+        axisLabel: { formatter: (date: string) => date.slice(5), hideOverlap: true },
+      },
+      yAxis: { type: 'value', min: 0, axisLabel: { formatter: '{value}' + data.unit } },
+      series: [
+        {
+          name: data.metric,
+          type: 'bar',
+          barMaxWidth: 25,
+          itemStyle: { color: '#16816b', borderRadius: [4, 4, 0, 0] },
+          data: dates.map((date) => points.get(date) ?? null),
+        },
+      ],
+    })
+    const observer = new ResizeObserver(() => chart.resize())
+    observer.observe(chartRef.current)
+    return () => {
+      observer.disconnect()
+      chart.dispose()
+    }
+  }, [data, row, weekly])
+  return (
+    <div className="cs-trend">
+      <b>{label}</b>
+      {row.series.some((p) => p.value != null) ? (
+        <div ref={chartRef} role="img" aria-label={label} style={{ height: 180 }} />
+      ) : (
+        <p>本期没有可计算的记录。</p>
+      )}
+      <small>
+        {weekly ? '按周一分组，首尾只计区间内的日期。' : ''}没有记录的时段留空。
+        {data.rows.length > 1 && '点击上方分组切换趋势。'}
+      </small>
+      {row.series.length > 0 && (
+        <details>
+          <summary>查看分期数值</summary>
+          <div className="cs-series">
+            {row.series.map((p) => (
+              <div key={p.start} className="cs-split">
+                <span>
+                  {p.start}
+                  {weekly ? ' 起' : ''}
+                </span>
+                <small>{data.unit === '%' ? p.n + ' / ' + p.d + ' 单' : p.d + ' 笔'}</small>
+                <b>{p.value == null ? '—' : p.value.toFixed(2) + data.unit}</b>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  )
+}
+
+const sample = [
+  '近30天各仓库缺件率',
+  '按型号看缺件投诉率',
+  '近30天各品类错件率',
+  '各仓库平均补发成本',
+  '近30天各仓库缺件率趋势',
+  '上月各仓库总补发成本',
+]
 function Analysis() {
   const [q, setQ] = useState(''),
     [data, setData] = useState<Result>(),
@@ -911,14 +1020,19 @@ function Analysis() {
           <div className="cs-card cs-pad">
             <div className="cs-split">
               <h2>{data.metric}</h2>
-              <small>近 {data.plan.days} 天</small>
+              <small>
+                {data.plan.period === 'last_month' ? '上个自然月' : '近 ' + data.plan.days + ' 天'}
+              </small>
             </div>
             <p>
               “{asked}”　
               {[data.plan.category, data.plan.model, data.plan.warehouse].filter(Boolean).join(' · ')}
             </p>
             <div className="cs-range">
-              {data.params.start} — {data.params.end}　·　对比前 {data.plan.days} 天
+              {data.params.start} — {data.params.end}　·　
+              {data.plan.period === 'last_month' ? '对比前一个自然月' : '对比前 ' + data.plan.days + ' 天'}
+              {data.plan.order !== 'value' &&
+                (data.plan.order === 'rise' ? ' · 仅看上升，按涨幅排序' : ' · 仅看下降，按降幅排序')}
             </div>
             <div className="cs-rank">
               <div>分组</div>
@@ -956,7 +1070,14 @@ function Analysis() {
                 </button>
               )
             })}
-            {!data.rows.length && <p>两个时段内均没有符合条件的签收订单。</p>}
+            {!data.rows.length && (
+              <p>
+                {data.plan.order === 'value'
+                  ? '两个时段内均没有符合条件的签收订单。'
+                  : '没有符合变化方向且两期都有数据的分组。'}
+              </p>
+            )}
+            {data.plan.grain !== 'summary' && data.rows.length > 0 && <Trend data={data} scope={scope} />}
             <div className="cs-explain">
               {data.definition}。{data.unit === '%' && '订单按组去重，跨组订单可出现在多个分组中。'}
               新签收订单的售后情况可能继续变化。

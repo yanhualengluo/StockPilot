@@ -8,9 +8,10 @@ from .catalog import Intake, day, ingest
 
 
 def example_products():
-    def part(code, name, aliases, description, qty, box, cost):
+    def part(code, name, aliases, description, qty, box, cost, **spec):
         return {
             "code": code,
+            "spec": spec,
             "name": name,
             "aliases": aliases,
             "instruction": description,
@@ -36,6 +37,9 @@ def example_products():
                 1,
                 "B",
                 2600,
+                length_mm=900,
+                side="左",
+                compartment="宽",
             ),
             part(
                 "P202",
@@ -45,11 +49,23 @@ def example_products():
                 1,
                 "B",
                 1700,
+                length_mm=450,
+                side="右",
+                compartment="窄",
             ),
             part(
                 "P203", "柜门铰链", ["合页", "铰链", "门轴"], "第 8 页 C，安装在左右门板内侧。", 4, "A", 500
             ),
-            part("P204", "固定螺丝", ["螺丝", "螺钉"], "第 2 页 D，五金袋内 M6 螺丝。", 16, "A", 20),
+            part(
+                "P204",
+                "固定螺丝",
+                ["螺丝", "螺钉"],
+                "第 2 页 D，五金袋内 M6 螺丝。",
+                16,
+                "A",
+                20,
+                thread="M6",
+            ),
         ],
     }
     b = {
@@ -66,6 +82,7 @@ def example_products():
                 1,
                 "A",
                 3300,
+                length_mm=1200,
             )
         ],
     }
@@ -160,7 +177,7 @@ def seed(c):
     ]:
         ticket = f"CS-10{i}"
         line = c.execute("SELECT * FROM care.lines WHERE ref=%s", (ref,)).fetchone()
-        candidate = match(text, parts(c, line))
+        candidate = match(text, parts(c, line), issue=issue)
         c.execute(
             """INSERT INTO care.cases(id,ref,issue,problem,owner_name,status,reason,suggestion,opened)
                VALUES(%s,%s,%s,%s,'本机客服','clarify','请核实配件和数量。',%s,%s)""",

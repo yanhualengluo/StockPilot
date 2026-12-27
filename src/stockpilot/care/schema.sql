@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS care.bom (
   PRIMARY KEY(model,edition,code),
   FOREIGN KEY(model,edition) REFERENCES care.products
 );
+ALTER TABLE care.bom ADD COLUMN IF NOT EXISTS spec jsonb NOT NULL DEFAULT '{}'::jsonb;
 CREATE TABLE IF NOT EXISTS care.stock (
   warehouse text, code text REFERENCES care.parts, available integer NOT NULL CHECK(available>=0),
   unit_fen integer NOT NULL CHECK(unit_fen>=0), freight_fen integer NOT NULL CHECK(freight_fen>=0),

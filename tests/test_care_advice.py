@@ -20,9 +20,10 @@ def care(client, monkeypatch, tmp_path):
     reset()
 
 
-def suggest(client, ticket="CS-101", revision=1, code="P201", qty=1):
+def suggest(client, ticket="CS-101", revision=1, code="P201", qty=1, *, grpo=True):
+    query = "?strategy=grpo" if grpo else ""
     return client.post(
-        f"/api/care/cases/{ticket}/advice", json={"revision": revision, "code": code, "claimed": qty}
+        f"/api/care/cases/{ticket}/advice{query}", json={"revision": revision, "code": code, "claimed": qty}
     )
 
 
@@ -46,6 +47,11 @@ def test_read_only_advice_matches_current_order_and_revision(care):
     assert suggest(care, code="P101").status_code == 422
     assert suggest(care, code="P203", qty=3).status_code == 422
     assert suggest(care, "EX-001", 1, "D101").status_code == 409
+    assert suggest(care, code="P203", qty=3, grpo=False).json()["recommendation"] == "申请补3件"
+    assert suggest(care, code="P203", qty=5, grpo=False).status_code == 422
+    assert suggest(care, revision=2, grpo=False).status_code == 409
+    assert suggest(care, "CS-103", 2, "P202", grpo=False).json()["recommendation"] == "等到货"
+    assert suggest(care, "CS-104", 2, "P203", grpo=False).json()["recommendation"] == "转人工"
     assert before == snapshot()
 
 
@@ -54,6 +60,7 @@ def test_wrong_rl_suggestion_is_not_forwarded(care, monkeypatch):
         c.execute("UPDATE care.stock SET available=0 WHERE code='P201'")
     assert suggest(care).json()["recommendation"] == "转人工"
     monkeypatch.setattr(advice, "policy", lambda: ("adapter", lambda observation, legal: 8))
+    assert suggest(care, grpo=False).json()["source"] == "rules"
     result = suggest(care).json()
     assert result["blocked"] and result["recommendation"] == "转人工"
     assert care.get("/api/care/cases/CS-101").json()["status"] == "clarify"

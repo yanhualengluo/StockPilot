@@ -1,5 +1,7 @@
 import asyncio
+import hashlib
 import hmac
+import json
 import os
 import time
 from contextlib import asynccontextmanager, suppress
@@ -41,8 +43,14 @@ def authorized(req: Request, x_api_key: str = Header(default="")):
         req.state.actor, req.state.roles = who, roles
     elif os.getenv("API_KEY") and not matches(x_api_key, "API_KEY"):
         raise HTTPException(401, "需要工作台访问密钥")
-    if req.method == "POST" and not operations.permitted(req.client.host if req.client else "local"):
-        raise HTTPException(429, "请求过快，请稍后再试")
+    if req.method == "POST":
+        if req.state.actor:
+            scope = json.dumps([identity.tenant(), req.state.actor, req.scope["route"].path])
+            bucket = "user:" + hashlib.sha256(scope.encode()).hexdigest()
+        else:
+            bucket = "ip:" + (req.client.host if req.client else "local")
+        if not operations.permitted(bucket):
+            raise HTTPException(429, "请求过快，请稍后再试")
 
 
 def reviewer(req: Request, x_review_key: str = Header(default="")):

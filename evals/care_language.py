@@ -82,7 +82,7 @@ def main():
         start = monotonic()
         result = match(text, docs)
         method = result["method"]
-        if method not in ("模型辅助识别", "模型未能确认"):
+        if method.startswith("模型不可用"):
             outcome = "invalid_response_or_fallback"
         elif expected is None:
             outcome = "guessed_when_unclear" if result["code"] else "correct_abstention"
@@ -90,7 +90,7 @@ def main():
             outcome = "no_match"
         else:
             outcome = "correct" if result["code"] == expected else "incorrect"
-        return outcome, monotonic() - start, expected is None
+        return outcome, monotonic() - start, expected is None, method
 
     start = monotonic()
     with ThreadPoolExecutor(max_workers=8) as workers:
@@ -102,8 +102,10 @@ def main():
         "elapsed_s": round(monotonic() - start, 2),
         "synthetic_core_phrases": sum(map(len, UTTERANCES.values())),
         "requests": len(results),
-        "clear": dict(Counter(x for x, _, unclear in results if not unclear)),
-        "ambiguous": dict(Counter(x for x, _, unclear in results if unclear)),
+        "methods": dict(Counter(x[3] for x in results)),
+        "model_attempts": sum(x[3].startswith("模型") for x in results),
+        "clear": dict(Counter(x for x, _, unclear, _ in results if not unclear)),
+        "ambiguous": dict(Counter(x for x, _, unclear, _ in results if unclear)),
         "ms": {str(p): round(latencies[int(len(latencies) * p / 100)] * 1000, 2) for p in (50, 95)},
     }
     opts.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")

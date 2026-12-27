@@ -11,6 +11,13 @@ type Evidence = {
   title: string
   body: string
 }
+export type Followup = {
+  ref: string
+  key: string
+  stage: 'waiting' | 'review' | 'failed'
+  boxes: string[]
+  turn: number
+}
 export type ResponseItem = {
   query: string
   message: string
@@ -21,13 +28,24 @@ export type ResponseItem = {
   citation?: Evidence
   packing?: string
   mode: string
-  steps: { tool: string; ms: number; retrieval?: string; code?: string; documents?: string[] }[]
-  usage: { calls: number; prompt_tokens?: number; completion_tokens?: number }
+  steps: {
+    tool: string
+    source?: string
+    ms: number
+    retrieval?: string
+    code?: string
+    documents?: string[]
+  }[]
+  intent?: string
+  trace?: string
+  followup?: Pick<Followup, 'boxes' | 'stage'> & { issue?: string }
+  usage: { calls: number; prompt_tokens?: number; completion_tokens?: number; fallback?: string }
   ms: number
   arrival: boolean
 }
 type History = { history: ResponseItem[]; turn: number }
 type Props = {
+  followups: Followup[]
   order: string
   vision: boolean
   example: string
@@ -36,6 +54,7 @@ type Props = {
   transfer: (item: ResponseItem, key: string, turn: number) => void
 }
 const states: Record<string, string> = {
+  resolved: '跟进结束',
   guide: '排查建议',
   clarify: '待补充',
   policy: '补发政策',
@@ -44,6 +63,21 @@ const states: Record<string, string> = {
   candidate: '待核实配件',
   manual: '转人工核实',
 }
+const source: Record<string, string> = { model: '模型选择', rules: '规则选择', constraint: '必查' }
+const fallback: Record<string, string> = {
+  timeout: '模型响应超时',
+  provider: '模型服务或返回格式异常',
+  invalid: '已拦截越界操作',
+  budget: '已用完推理预算',
+}
+const intents: Record<string, string> = {
+  correct: '已按更正重新匹配',
+  detail: '已补充配件信息',
+  aside: '已保留之前的配件问题',
+  arrival: '签收后重新核查',
+  confirm: '客户确认仍有缺件',
+  measurement: '按实测信息核对',
+}
 export function ConsultationResult({ item }: { item: ResponseItem }) {
   const d = item.citation
   return (
@@ -51,11 +85,18 @@ export function ConsultationResult({ item }: { item: ResponseItem }) {
       <div className="cs-split">
         <b>{states[item.status]}</b>
         <small>
-          {item.mode === 'model' ? '模型辅助' : item.mode === 'rules' ? '本地规则' : '模型异常 · 规则回退'}
+          {item.mode === 'model' && !item.usage.calls
+            ? '直接核查'
+            : item.mode === 'model'
+              ? '模型辅助'
+              : item.mode === 'rules'
+                ? '本地规则'
+                : '模型异常 · 规则回退'}
         </small>
       </div>
       {item.packing && <p>{item.packing}</p>}
       <p>{item.answer}</p>
+      {item.intent && intents[item.intent] && <small>{intents[item.intent]}</small>}
       {d && (
         <details className="cs-citation">
           <summary>
@@ -72,7 +113,7 @@ export function ConsultationResult({ item }: { item: ResponseItem }) {
         {item.steps.map((s, i) => (
           <div key={i}>
             <span>
-              {i + 1}　{s.tool} {s.retrieval || s.code}　{Math.round(s.ms)} ms
+              {i + 1}　{s.tool} {s.retrieval || s.code}　{s.source && source[s.source]}　{Math.round(s.ms)} ms
             </span>
             {s.documents?.map((id) => (
               <small key={id}>{id}</small>
@@ -82,13 +123,15 @@ export function ConsultationResult({ item }: { item: ResponseItem }) {
         <small>
           模型调用 {item.usage.calls} 次　输入 {item.usage.prompt_tokens || 0} / 输出{' '}
           {item.usage.completion_tokens || 0} tokens
+          {item.usage.fallback && ' · ' + fallback[item.usage.fallback]}
+          {item.trace && ' · 追踪编号 ' + item.trace}
         </small>
       </details>
     </article>
   )
 }
 
-export function CareConsult({ order, vision, example, busy, run, transfer }: Props) {
+export function CareConsult({ order, vision, example, busy, run, transfer, followups }: Props) {
   const store = 'care-session-' + order
   const [key, setKey] = useState(() => sessionStorage.getItem(store) || makeId())
   const [chat, show] = useState<History>({ turn: 0, history: [] })
@@ -99,7 +142,8 @@ export function CareConsult({ order, vision, example, busy, run, transfer }: Pro
   const file = useRef<HTMLInputElement>(null)
   const path = 'care/lines/' + order + '/consult/' + key
   const last = chat.history.at(-1)
-  const waiting = last?.status === 'waiting'
+  const task = followups.find((item) => item.ref === order && item.key === key)
+  const waiting = last?.status === 'waiting' && !last.followup
   useEffect(() => {
     let live = true
     async function reload() {
@@ -119,11 +163,11 @@ export function CareConsult({ order, vision, example, busy, run, transfer }: Pro
       live = false
       window.clearInterval(timer)
     }
-  }, [path, waiting, busy])
-  function ask() {
+  }, [path, waiting, busy, task?.turn])
+  function ask(message = draft) {
     run(async () => {
       sessionStorage.setItem(store, key)
-      show(await api<History>(path, { turn: chat.turn, message: draft }))
+      show(await api<History>(path, { turn: chat.turn, message }))
       write('')
       observe('')
     })
@@ -184,6 +228,18 @@ export function CareConsult({ order, vision, example, busy, run, transfer }: Pro
           <div aria-live="polite">
             <ConsultationResult item={last} />
           </div>
+          {task?.stage === 'failed' && <p role="alert">自动核查失败，请在到货跟进中重试或转人工核实。</p>}
+          {last.followup && task && (
+            <div className="cs-controls">
+              <button onClick={() => ask('已找到')}>配件已找到，结束跟进</button>
+              {last.followup.stage === 'review' &&
+                last.intent !== 'confirm' &&
+                last.followup.issue !== 'wrong' &&
+                last.status === 'clarify' && (
+                  <button onClick={() => ask('仍然缺件')}>客户确认仍然缺件</button>
+                )}
+            </div>
+          )}
           {last.status === 'candidate' && (
             <div className="cs-controls">
               <button className="primary" onClick={() => transfer(last, key, chat.turn)}>
@@ -253,7 +309,7 @@ export function CareConsult({ order, vision, example, busy, run, transfer }: Pro
             </button>
           </>
         )}
-        <button className="primary" disabled={!draft.trim() || reading} onClick={ask}>
+        <button className="primary" disabled={!draft.trim() || reading} onClick={() => ask()}>
           {busy ? '正在核查…' : last ? '继续排查' : '开始排查'} <CornerDownLeft size={15} />
         </button>
       </div>

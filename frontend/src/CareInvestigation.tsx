@@ -12,10 +12,13 @@ type Investigation = {
   rates: Rates
   title: string
   next: string
-  lead: (Match & { residual: Rates }) | null
+  lead: (Match & { residual: Rates; overall_residual: Rates }) | null
+  stop: string
+  trace?: string
   tickets: string[]
   steps: ({
     tool: string
+    scope: string[]
     source: 'model' | 'rules' | 'constraint'
     label: string
   } & ({ rates?: Rates } | Match))[]
@@ -31,6 +34,11 @@ const sources = {
   rules: '规则选择',
   constraint: '唯一可用项',
 }
+const stops: Record<string, string> = {
+  covered: '末次核查的匹配订单已覆盖该范围内的涨幅',
+  budget: '已达到核查步数上限',
+  exhausted: '已核完可用线索',
+}
 
 function comparison(rates: Rates) {
   const rate = (p: Point) =>
@@ -43,6 +51,7 @@ export function CareInvestigation({ plan, bucket }: { plan: Result['plan']; buck
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const scope = [plan.category, plan.model, plan.warehouse, bucket].filter(Boolean).join(' · ')
+  const last = result?.steps.at(-1)
   async function run() {
     setBusy(true)
     setResult(undefined)
@@ -98,6 +107,14 @@ export function CareInvestigation({ plan, bucket }: { plan: Result['plan']; buck
             {result.lead && (
               <div>
                 {result.lead.label}，上期 {result.lead.previous} 单，本期 {result.lead.current} 单。
+                {last &&
+                  'current' in last &&
+                  last.label === result.lead.label &&
+                  last.scope.length > result.focus.length && (
+                    <p>
+                      其中，{last.scope.join(' · ')} 上期 {last.previous} 单，本期 {last.current} 单。
+                    </p>
+                  )}
               </div>
             )}
             <div>{result.next}</div>
@@ -115,11 +132,11 @@ export function CareInvestigation({ plan, bucket }: { plan: Result['plan']; buck
               <details>
                 <summary>查看调查过程（{result.steps.length} 步）</summary>
                 <ol>
-                  {result.steps.map((step) => (
-                    <li key={step.tool}>
+                  {result.steps.map((step, index) => (
+                    <li key={index}>
                       <b>{step.tool}</b>　{step.label}
                       <small>
-                        {sources[step.source]}
+                        {step.scope.join(' · ') || '原查询范围'} · {sources[step.source]}
                         {'current' in step
                           ? ' · 上期 ' + step.previous + ' 单 → 本期 ' + step.current + ' 单'
                           : step.rates && ' · ' + comparison(step.rates)}
@@ -128,11 +145,16 @@ export function CareInvestigation({ plan, bucket }: { plan: Result['plan']; buck
                   ))}
                 </ol>
                 {result.lead && (
-                  <p>
-                    两期分别扣除匹配的投诉订单，签收订单总数不变。
-                    {comparison(result.lead.residual)}
-                  </p>
+                  <>
+                    <p>扣除匹配投诉后，签收订单总数保持不变。</p>
+                    {!!result.focus.length && <p>重点分组　{comparison(result.lead.residual)}</p>}
+                    <p>原查询范围　{comparison(result.lead.overall_residual)}</p>
+                  </>
                 )}
+                <p>
+                  {stops[result.stop]}
+                  {result.trace && ' · 追踪编号 ' + result.trace}
+                </p>
                 <small>按签收订单去重。近期投诉记录仍可能变化，补发记录不能证明漏装。</small>
               </details>
             )}

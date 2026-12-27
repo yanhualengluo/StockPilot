@@ -1,0 +1,27 @@
+{
+  "dataset": "synthetic care demo, four development journeys, no customer traffic",
+  "model": "qwen-base",
+  "business_date": "2026-06-01",
+  "limits": {
+    "reads_per_turn": 4,
+    "calls_per_turn": 6,
+    "investigation_steps": 5
+  },
+  "checks": {
+    "investigation": true,
+    "correction_after_interruption": true,
+    "split_delivery_and_close": true,
+    "recheck_before_candidate": true
+  },
+  "ledger_unchanged": true,
+  "passed": true,
+  "decisions": 12,
+  "tool_reads": 26,
+  "fallback_decisions": 0,
+  "usage": {
+    "calls": 15,
+    "prompt_tokens": 3813,
+    "completion_tokens": 70
+  },
+  "elapsed_ms_including_app_restart": 2151
+}

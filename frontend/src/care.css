@@ -783,6 +783,38 @@ div.cs-rank {
 .cs-method button {
   padding: 0 clamp(8px, 1.6vw, 22px);
 }
+.cs-followups {
+  background: #f5f9f8;
+  padding: 14px clamp(14px, 3vw, 24px);
+  font-size: 13px;
+  color: #315653;
+}
+.cs-followups .cs-flex {
+  margin-top: 9px;
+  flex-wrap: wrap;
+  max-height: 144px;
+  overflow: auto;
+}
+.cs-followups button {
+  max-width: 100%;
+  height: auto;
+  padding: 8px 11px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  color: #805614;
+}
+.cs-followups button[data-stage='review'] {
+  background: #e2f3ed;
+  border-color: #badfd0;
+  color: #116452;
+}
+.cs-followups button[data-stage='failed'] {
+  color: #994022;
+}
+.cs-trace,
+.cs-findings {
+  overflow-wrap: anywhere;
+}
 .cs-diagnosis,
 .cs-photo {
   padding: 16px 18px;

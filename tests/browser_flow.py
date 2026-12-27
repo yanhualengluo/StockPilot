@@ -339,6 +339,31 @@ def test_diagnosis_ui(workbench):
         browser.close()
 
 
+def test_followup_ui(workbench):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 960})
+        page.goto(workbench)
+        page.get_by_label("订单商品").select_option("SO-1002-1")
+        page.get_by_label("客户描述").fill("只收到A箱，挂衣杆没收到，可能漏发了吗？")
+        page.get_by_role("button", name="开始排查").click()
+        expect(page.locator(".cs-followups")).to_contain_text("等 B 箱签收")
+        page.evaluate("sessionStorage.clear()")
+        page.reload()
+        page.locator(".cs-followups button").click()
+        expect(page.locator(".cs-diagnosis")).to_contain_text("B 箱尚未签收")
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.get_by_role("button", name="登记签收").click()
+        expect(page.locator(".cs-followups")).to_contain_text("待回访", timeout=12000)
+        expect(page.locator(".cs-diagnosis")).to_contain_text("实收数量", timeout=12000)
+        expect(page.get_by_role("button", name="转缺件工单")).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth") <= 390
+        page.get_by_role("button", name="配件已找到，结束跟进").click()
+        expect(page.locator(".cs-followups")).to_have_count(0)
+        expect(page.locator(".cs-diagnosis")).to_contain_text("跟进结束")
+        browser.close()
+
+
 def test_investigation_ui(workbench):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()

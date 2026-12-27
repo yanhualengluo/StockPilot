@@ -1,16 +1,16 @@
 """Investigate increases in missing-part reports within a single read-only snapshot."""
 
-import json
+import asyncio
+import time
 from collections import defaultdict
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Annotated
 
-import httpx
 from pydantic import Field
 
-from .. import llm
 from ..observability import traced
+from . import harness
 from .analysis import Plan, reader, scoped_orders
 from .catalog import Body
 from .retrieval import model_name
@@ -94,32 +94,6 @@ def snapshot(body):
     return args, base, rates, rows
 
 
-def choose(options, counts, history, usage, mode):
-    if len(options) == 1:
-        return options[0], mode, "constraint"
-    if mode == "model":
-        usage["calls"] += 1
-        payload = {"当前范围": counts, "已核查": history, "可用工具": options}
-        try:
-            action = llm.complete(
-                [
-                    {"role": "system", "content": PROMPT},
-                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-                ],
-                model=model_name(),
-                choices=options,
-                usage=usage,
-                max_tokens=20,
-                timeout=6,
-            )
-            if action in options:
-                return action, mode, "model"
-        except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError):
-            pass
-        mode = "fallback"
-    return options[0], mode, "rules"
-
-
 def compare(groups, focus, axis):
     """Rank increases among comparable groups; new groups have no previous rate."""
     candidates = []
@@ -138,16 +112,13 @@ def by_order(rows):
     return result
 
 
+def late(r):
+    return r["other_box_before"] and r["box_signed"] and r["opened"] < r["box_signed"] and not r["approved"]
+
+
 def split_orders(rows):
     # All missing claims on the order must support the same chronology.
-    return [
-        claims[0]
-        for claims in by_order(rows).values()
-        if all(
-            r["other_box_before"] and r["box_signed"] and r["opened"] < r["box_signed"] and not r["approved"]
-            for r in claims
-        )
-    ]
+    return [claims[0] for claims in by_order(rows).values() if all(late(r) for r in claims)]
 
 
 def count_orders(rows):
@@ -193,26 +164,41 @@ def check(action, rows, rates):
     }
 
 
-@traced("care_investigation")
+@traced("care_investigation", "chain")
+async def run(body: Request):
+    return await asyncio.to_thread(investigate, body)
+
+
 def investigate(body: Request):
-    args, rates, groups, rows = snapshot(body)
+    return examine(snapshot(body))
+
+
+def examine(data, *, replay=None):
+    """Replay is internal only. Apply the same tool guards to a frozen set of facts."""
+    args, rates, groups, rows = data
     steps, history = [], []
     usage = {"calls": 0}
+    started = time.time()
     mode = "model" if model_name() else "rules"
-    initial = rates.points()
+    overall = rates
     focus = (None, None)
-    seen = set()
+    excluded = set()
     leads = []
+    stop = "exhausted"
 
     def finish(status, title, next_step, lead=None, tickets=None):
+        if replay is not None and len(replay) != len(steps):
+            raise ValueError("轨迹包含无法执行的步骤")
         return {
             "status": status,
             "title": title,
             "next": next_step,
+            "trace": harness.run_id(),
+            "stop": stop,
             "lead": lead,
             "tickets": tickets or [],
             "period": args,
-            "overall": initial,
+            "overall": overall.points(),
             "focus": [x for x in focus if x],
             "rates": rates.points(),
             "steps": steps,
@@ -221,14 +207,18 @@ def investigate(body: Request):
         }
 
     if rates.change is None:
+        stop = "insufficient"
         return finish("insufficient", "两期签收订单不足，无法对比", "请扩大时间范围或取消分组筛选。")
     if rates.change <= 0:
+        stop = "stable"
         return finish("stable", "缺件投诉率没有上升", "无需继续调查本期涨幅。")
 
-    for _ in range(MAX_STEPS):
+    for index in range(MAX_STEPS):
+        scope = [x for x in focus if x]
+        used = {s["tool"] for s in steps if s["scope"] == scope}
         options = []
-        # A check without matches also rules out the same condition in every subgroup.
-        if not any(h["current"] or h["previous"] for _, _, h in leads):
+        # A narrower scope needs at least one remaining step to verify a hypothesis.
+        if index + 1 < MAX_STEPS:
             for axis, tool in enumerate((WAREHOUSE, MODEL)):
                 if (
                     not focus[axis]
@@ -241,7 +231,7 @@ def investigate(body: Request):
             options.append(PART)
         if any(not r["code"] for r in rows):
             options.append(UNKNOWN)
-        options = [a for a in options if a not in seen]
+        options = [a for a in options if a not in used and a not in excluded]
         if not options:
             break
         counts = {
@@ -249,38 +239,69 @@ def investigate(body: Request):
             "已批准补发订单": count_orders([r for r in rows if r["approved"]])[0],
             "有未识别配件的订单": count_orders([r for r in rows if not r["code"]])[0],
         }
-        action, mode, source = choose(options, counts, history, usage, mode)
-        seen.add(action)
-        step = {"tool": action, "source": source}
-        if action in (WAREHOUSE, MODEL):
-            axis = int(action == MODEL)
-            best = compare(groups, focus, axis)
-            if best:
-                _, focus, rates = best
-                rows = [r for r in rows if (r["warehouse"], r["variant"])[axis] == focus[axis]]
-                step.update(label=focus[axis], rates=rates.points())
-            else:
-                step.update(label="没有可对比且投诉率上升的子组，继续核对原范围。")
-            history.append({"工具": action, "找到上升分组": bool(best), **rates.points()})
+        if replay is None:
+            action, mode, source = harness.choose(
+                options,
+                PROMPT,
+                {"当前范围": counts, "已核查": history, "可用工具": options},
+                mode=mode,
+                usage=usage,
+                started=started,
+                limit=MAX_STEPS,
+                default=lambda choices=options: choices[0],
+            )
         else:
-            hit = check(action, rows, rates)
-            leads.append((hit["excess"], action, hit))
-            step.update({k: hit[k] for k in ("label", "current", "previous")})
-            history.append({"工具": action, "本期匹配订单": hit["current"], "上期匹配订单": hit["previous"]})
+            if index >= len(replay):
+                raise ValueError("调查轨迹缺少步骤")
+            action, source = replay[index], "replay"
+        step = {"tool": action, "source": source, "scope": scope}
+        observation = {"工具": action, "分组层级": len(scope)}
+        with harness.read(action, allowed=options, steps=steps, limit=MAX_STEPS, scope=scope, source=source):
+            if action in (WAREHOUSE, MODEL):
+                axis = int(action == MODEL)
+                best = compare(groups, focus, axis)
+                if best:
+                    _, focus, rates = best
+                    rows = [r for r in rows if (r["warehouse"], r["variant"])[axis] == focus[axis]]
+                    step.update(label=focus[axis], rates=rates.points())
+                else:
+                    step.update(label="没有可对比且投诉率上升的子组，继续核对原范围。")
+                observation.update({"找到上升分组": bool(best), **rates.points()})
+            else:
+                hit = check(action, rows, rates)
+                step.update({k: hit[k] for k in ("label", "current", "previous")})
+                if hit["excess"] > 0:
+                    leads.append((focus, rates, action, hit))
+                if action == PARCEL and not any(late(r) for r in rows):
+                    excluded.add(PARCEL)
+                observation.update({"本期匹配订单": hit["current"], "上期匹配订单": hit["previous"]})
+                if hit["excess"] >= rates.change:
+                    stop = "covered"
         steps.append(step)
-        if leads and leads[-1][0] >= rates.change:
+        history.append(observation)
+        if stop == "covered":
             break
+    else:
+        stop = "budget"
 
-    if not leads or max(leads)[0] <= 0:
+    if not leads:
         return finish(
             "inconclusive", "现有记录不足以定位涨幅", "抽查本期缺件工单的签收凭证、开箱照片和处理记录。"
         )
-    delta, action, hit = max(leads)
+
+    # Never apply parent counts to a child denominator, or lose a lead on empty drill-down.
+    focus, rates, action, hit = max(leads, key=lambda item: item[3]["excess"])
     title = {PARCEL: "优先核实分箱到货", PART: "优先抽查补发集中的配件", UNKNOWN: "优先补齐配件编号"}[action]
-    residual = Rates(rates.now, rates.prior, rates.reports - hit["current"], rates.previous - hit["previous"])
     lead = {k: hit[k] for k in ("label", "current", "previous")}
-    lead.update(tool=action, residual=residual.points())
-    explanation = (
-        "这类订单只覆盖部分涨幅。" if delta < rates.change else "扣除这类投诉后，当前范围内的投诉率不再上升。"
-    )
+
+    def residual(base):
+        return Rates(base.now, base.prior, base.reports - hit["current"], base.previous - hit["previous"])
+
+    lead.update(tool=action, residual=residual(rates).points(), overall_residual=residual(overall).points())
+    if residual(overall).change <= 0:
+        explanation = "两期分别扣除这类投诉后，原查询范围内的投诉率不再上升。"
+    elif residual(rates).change <= 0:
+        explanation = "这类订单可解释分组内的涨幅，但原查询范围内仍有其他增量。"
+    else:
+        explanation = "这类订单只覆盖部分涨幅。"
     return finish("lead", title, explanation + hit["suggestion"], lead, hit["tickets"])

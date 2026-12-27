@@ -3,7 +3,7 @@ import os
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
 from psycopg.errors import QueryCanceled, UniqueViolation
 from pydantic import Field
 
@@ -107,7 +107,20 @@ def routes(reviewer):
 
     @router.post("/lines/{ref}/consult/{key}")
     async def diagnose(ref: Key, key: Key, body: Turn, actor: str = Depends(analyst)):
-        return await consult.ask(session=consult.thread_id(ref, actor, key), ref=ref, **body.model_dump())
+        return await consult.ask(
+            session=consult.thread_id(ref, actor, key), ref=ref, owner=actor, key=key, **body.model_dump()
+        )
+
+    @router.get("/followups")
+    def followups(actor: str = Depends(analyst)):
+        with connect() as c:
+            return consult.inbox(c, actor)
+
+    @router.post("/lines/{ref}/consult/{key}/retry")
+    def retry(ref: Key, key: Key, background: BackgroundTasks, actor: str = Depends(analyst)):
+        result = consult.retry(consult.thread_id(ref, actor, key))
+        background.add_task(consult.resume_arrivals, ref)
+        return result
 
     @router.post("/lines/{ref}/consult/{key}/clear")
     def clear(ref: Key, key: Key, actor: str = Depends(analyst)):
@@ -127,13 +140,17 @@ def routes(reviewer):
     @router.post("/logistics")
     def logistics_event(
         req: Request,
+        background: BackgroundTasks,
         body: logistics.ParcelDelivered | logistics.ReplacementUpdate,
         actor: str = Depends(reviewer),
     ):
         if identity.enabled() and "supervisor" not in req.state.roles:
             raise HTTPException(403, "仅主管可同步物流事件")
         with connect() as c:
-            return logistics.record(c, body, actor)
+            result = logistics.record(c, body, actor)
+        if result["applied"] and isinstance(body, logistics.ParcelDelivered):
+            background.add_task(consult.resume_arrivals, body.ref)
+        return result
 
     @router.get("/workspace")
     def workspace(
@@ -158,6 +175,9 @@ def routes(reviewer):
                 "tickets": tickets[:200],
                 "more_tickets": len(tickets) > 200,
                 "counts": {r["status"]: r["n"] for r in counts},
+                "followups": consult.inbox(c, analyst(req))
+                if not identity.enabled() or "analyst" in req.state.roles
+                else [],
                 "today": day(),
                 "demo": demo(),
                 "model": model_name(),
@@ -182,24 +202,22 @@ def routes(reviewer):
             return cases.order(c, ref)
 
     @router.post("/lines/{ref}/parcels/{box}/receive")
-    def sign(ref: Key, box: Key, actor: str = Depends(reviewer)):
+    def sign(ref: Key, box: Key, background: BackgroundTasks, actor: str = Depends(reviewer)):
         with connect() as c:
-            return cases.signed(c, ref, box)
+            result = cases.signed(c, ref, box)
+        background.add_task(consult.resume_arrivals, ref)
+        return result
 
     @router.post("/cases")
     def create(
         body: Open, idempotency_key: Annotated[Key | None, Header()] = None, actor: str = Depends(analyst)
     ):
-        note = (
-            consult.for_case(body.ref, actor, **body.consultation.model_dump()) if body.consultation else None
-        )
-        if note and (
-            note["status"] != "candidate" or note.get("issue") != body.issue or note["query"] != body.problem
-        ):
-            cases.conflict("请按已核实的诊断信息建单，或重新手动填写")
-        return cases.open_case(
-            **body.model_dump(exclude={"consultation"}), actor=actor, key=idempotency_key, consultation=note
-        )
+        fields = body.model_dump(exclude={"consultation"})
+        if body.consultation:
+            return consult.open_from_chat(
+                **fields, actor=actor, request_id=idempotency_key, **body.consultation.model_dump()
+            )
+        return cases.open_case(**fields, actor=actor, key=idempotency_key)
 
     @router.get("/cases/{key}")
     def detail(key: Key):
@@ -247,9 +265,9 @@ def routes(reviewer):
         return analyze(body.question, body.previous)
 
     @router.post("/analysis/investigate")
-    def investigate(body: investigation.Request, actor: str = Depends(analyst)):
+    async def investigate(body: investigation.Request, actor: str = Depends(analyst)):
         try:
-            return investigation.investigate(body)
+            return await investigation.run(body)
         except QueryCanceled as exc:
             raise HTTPException(503, "调查超时，请缩短时段或选定一个分组") from exc
 

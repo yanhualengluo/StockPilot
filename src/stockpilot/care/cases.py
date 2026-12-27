@@ -59,7 +59,7 @@ def audit(c, key, actor):
     )
 
 
-def open_case(ref, problem, issue, actor, key=None, *, consultation=None):
+def open_case(ref, problem, issue, actor, key=None, *, consultation=None, thread=None):
     key = key or uuid4().hex
 
     def previous(c):
@@ -81,10 +81,22 @@ def open_case(ref, problem, issue, actor, key=None, *, consultation=None):
         options = parts(c, line)
     # Do not hold a transaction during inference.
     query = remove_product_label(problem, line) if consultation else problem
-    suggestion = match(query, options, issue=issue)
+    suggestion = match(query, options, issue=issue, use_model=consultation is None)
     if consultation:
+        if not suggestion["code"] or suggestion["code"] != consultation["code"]:
+            conflict("配件信息已变化，请重新核查")
         suggestion["consultation"] = consultation
     with connect() as c:
+        if consultation:
+            code = suggestion["code"]
+            one(c, "lines", "ref", ref, True)
+            prior = replaced(c, ref, code)
+            _, part = check_part(c, ref, code, 1)
+            if prior >= part["expected"]:
+                conflict("已有补发覆盖该配件，请重新核实")
+            status, reason, _ = inspect(c, ref, code, prior + 1, day(), lock=False)
+            if status != "review":
+                conflict(reason)
         inserted = c.execute(
             """INSERT INTO care.cases
           (id,ref,issue,problem,owner_name,status,reason,suggestion,opened)
@@ -102,6 +114,8 @@ def open_case(ref, problem, issue, actor, key=None, *, consultation=None):
         ).fetchone()
         if not inserted:
             return previous(c)
+        if thread:
+            c.execute("DELETE FROM care.arrival_watch WHERE thread=%s", (thread,))
         audit(c, key, actor)
         return detail(c, key)
 

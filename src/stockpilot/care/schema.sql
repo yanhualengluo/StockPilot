@@ -127,3 +127,13 @@ CREATE TABLE IF NOT EXISTS care.arrival_watch (
   retry_after timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS care_watch_due ON care.arrival_watch(retry_after);
+
+ALTER TABLE care.arrival_watch
+  ADD COLUMN IF NOT EXISTS owner_name text,
+  ADD COLUMN IF NOT EXISTS session_key text,
+  ADD COLUMN IF NOT EXISTS stage text NOT NULL DEFAULT 'waiting',
+  ADD COLUMN IF NOT EXISTS boxes text[] NOT NULL DEFAULT '{}',
+  ADD COLUMN IF NOT EXISTS turn integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS changed timestamptz NOT NULL DEFAULT now();
+CREATE INDEX IF NOT EXISTS care_watch_owner ON care.arrival_watch(owner_name,changed DESC);

@@ -319,3 +319,47 @@ def test_suspected_mismatch_enforces_read_budget_and_falls_back(service, monkeyp
     assert row["mode"] == "fallback" and row["status"] == "clarify"
     assert len(row["steps"]) == 1 and row["steps"][0]["tool"] == "核对装箱清单"
     assert not row.get("code") and not row.get("issue")
+
+
+def test_retry_followup_after_interrupted_commit_and_stale_transfer(service, monkeypatch):
+    key = uuid4().hex
+    ref = "SO-1002-1"
+    url = path(ref, key)
+    assert ask(service, url, "缺少短杆")["status"] == "waiting"
+    original = consult.sync_followup
+
+    def unavailable(*args):
+        original(*args)
+        raise RuntimeError("transaction interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(consult, "sync_followup", unavailable)
+        assert service.post(BASE + f"/lines/{ref}/parcels/B/receive").is_success
+        for _ in range(2):
+            with db.connect() as c:
+                c.execute("UPDATE care.arrival_watch SET retry_after=now() WHERE ref=%s", (ref,))
+            asyncio.run(consult.resume_arrivals(ref))
+        (task,) = service.get(BASE + "/followups").json()
+        assert (task["stage"], task["turn"], task["attempts"]) == ("failed", 1, 3)
+        assert service.get(url).json()["turn"] == 1
+
+    assert service.post(url + "/retry").is_success
+    (task,) = service.get(BASE + "/followups").json()
+    assert task["stage"] == "review" and task["turn"] == 2
+    assert service.post(url + "/retry").status_code == 409
+    assert ask(service, url, "没有", 2)["status"] == "clarify"
+    item = ask(service, url, "仍然缺件", 3)
+    assert item["status"] == "candidate" and item["code"] == "P202"
+    with db.connect() as c:
+        c.execute("UPDATE care.stock SET available=0 WHERE code='P202'")
+    before = ledger()
+    transfer = {
+        "issue": "missing",
+        "ref": ref,
+        "problem": item["query"],
+        "consultation": {"turn": 4, "key": key},
+    }
+    assert service.post(BASE + "/cases", json=transfer).status_code == 409
+    assert ledger() == before
+    assert ask(service, url, "已找到", 4)["status"] == "resolved"
+    assert service.get(BASE + "/followups").json() == []

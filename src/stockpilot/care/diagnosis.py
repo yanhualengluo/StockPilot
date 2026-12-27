@@ -1,15 +1,10 @@
 """Bounded read-only tools for triage. The model selects actions, never SQL or order IDs."""
 
-import json
 import re
 import time
 from typing import TypedDict
 
-import httpx
-
-from .. import llm
-from ..observability import span
-from . import cases, manuals, retrieval
+from . import cases, context, harness, manuals, retrieval
 from .catalog import day
 from .storage import connect
 
@@ -35,36 +30,24 @@ class State(TypedDict, total=False):
     usage: dict
     mode: str
     started: float
+    topic: dict
+    intent: str
+    source: str
 
 
-def start(message, history, *, reset=False, arrival=False):
-    previous = history[-1] if history and not reset else {}
-    query = message
-    if arrival:
-        query = previous["query"]
-    elif (
-        previous.get("anchor")
-        and re.search(r"左|右|宽|窄|厘米|公分|毫米|cm|mm", message, re.IGNORECASE)
-        and not re.search("收到|缺|少|查|发|物流|安装|签收|换个|补不", message)
-    ):
-        prefix = "缺少" if previous["issue"] == "missing" else "应发"
-        query = prefix + previous["anchor"] + "，" + message
-    elif previous and not re.search("说错|更正|重新|改为|其实|另一个问题", message):
-        # Only carry forward an unresolved description. Never reuse stock or delivery.
-        if previous.get("inspect") and re.search(
-            r"\d+\s*(?:毫米|厘米|公分|cm|mm)|编号|标签|量了|实测|都是|分别是", message, re.IGNORECASE
-        ):
-            query = previous["query"][:175] + "，" + message
-        elif previous["status"] == "clarify" and previous.get("issue"):
-            if re.search("少了|缺了|发错|错发|应当|应该|要的是", message):
-                query = message
-            else:
-                query = previous["query"][:175] + "，" + message
-        elif re.match("^(那|这个|它|还有呢|刚才)", message):
-            query = previous["query"][:175] + "，" + message
+def start(message, history, *, reset=False, arrival=False, topic=None):
+    if reset:
+        topic = {}
+    elif topic is None and history:
+        # Older checkpoints only recorded the last exchange.
+        topic = history[-1] if history[-1].get("issue") or history[-1].get("inspect") else {}
+    topic = topic or {}
+    query, intent = context.prepare(message, topic, arrival=arrival)
     return {
         "message": message,
-        "query": query[-350:],
+        "query": query[:350],
+        "intent": intent,
+        "topic": topic,
         "arrival": arrival,
         "steps": [],
         "facts": {},
@@ -92,7 +75,7 @@ def manifest(ref, question, issue):
         "issue": issue,
         "code": match["code"],
         "method": match["method"],
-        "anchor": min(shared, key=len) if shared else "",
+        "anchor": next((a for a in shared if a in question), min(shared, key=len, default="")),
         "choices": [f"{p['code']} {p['name']}" for p in items[:5]],
     }
 
@@ -118,7 +101,13 @@ def packing(ref, question):
     measured = retrieval.attributes(text).get("length_mm", set())
     same = re.search(r"都(?:是|为|有)?\s*\d|一样长|同样长|长度相同|尺寸相同", text)
     conflict = bool(lengths and measured - lengths) or bool(same and len(lengths) > 1 and len(measured) == 1)
+    family = [p for p in options if p["code"] in {i["code"] for i in items}]
+    aliases = set.intersection(*(set(p["aliases"]) for p in family))
+    anchor = min((a for a in aliases if a.strip() and retrieval.normalize(a) in text), key=len, default="")
+    if not anchor and len(items) == 1 and retrieval.normalize(items[0]["code"]) in codes:
+        anchor = items[0]["code"]
     return {
+        "anchor": anchor or (items[0]["code"] if len(items) == 1 else ""),
         "items": items,
         "conflict": conflict,
         "lengths": bool(lengths),
@@ -160,6 +149,8 @@ def inspection_actions(facts, question):
     check = facts.get("packing")
     manual = facts.get("manual")
     parcel = facts.get("parcel")
+    if split_claim(question) and not check:
+        return ["核对装箱清单"]
     if not check:
         return ["核对装箱清单", "追问", "转人工"] if manual else ["查手册", "核对装箱清单", "追问", "转人工"]
     if check.get("conflict"):
@@ -170,6 +161,8 @@ def inspection_actions(facts, question):
         return ["提示分箱"]
     if parcel and re.search("漏发|缺件|少发|找不到|没收到|没有收到", question):
         return ["追问实物"]
+    if not parcel and split_claim(question):
+        return ["查包裹"]
     if not parcel and re.search("箱|快递|包裹|到齐|没到|没收到|少|漏|找不到", question):
         return ["查包裹", "追问实物", "转人工"]
     if check["measure"]:
@@ -258,21 +251,17 @@ def observations(facts):
     return view
 
 
-def infer(messages, usage, choices=None):
-    usage["calls"] += 1
-    return llm.complete(
-        messages, model=retrieval.model_name(), choices=choices, usage=usage, max_tokens=20 if choices else 48
-    )
-
-
-MODEL_ERRORS = (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError)
-
-
 # A suspicion alone cannot establish which component was actually promised.
 UNCERTAIN = re.compile(
     r"(?:是否|是不是|会不会|可能|怀疑|似乎|不确定|感觉|如何判断|怎么判断)[^，。！？]{0,12}(?:错|漏|少|缺|不对|不匹配)"
     r"|(?:错发|漏发|发错|寄错|发漏|配错)[^，。！？]{0,8}(?:吗|么|呢|[?？])"
 )
+
+
+def split_claim(question):
+    return bool(
+        re.search("箱|包裹|快递", question) and re.search("漏发|没收到|没有收到|找不到|只收到", question)
+    )
 
 
 def needs_inspection(question):
@@ -281,7 +270,8 @@ def needs_inspection(question):
         question,
     )
     return bool(
-        mismatch
+        split_claim(question)
+        or mismatch
         or (
             UNCERTAIN.search(question)
             and re.search(
@@ -293,44 +283,56 @@ def needs_inspection(question):
     )
 
 
-def decide(s: State):
-    choices = actions(s["facts"], s["query"])
-    if not s["facts"] and UNCERTAIN.search(s["query"]):
-        choices = [a for a in choices if TOOLS.get(a) != "part"]
-    usage, mode = dict(s["usage"]), s["mode"]
-    if s["arrival"] and not s["facts"]:
-        return {"action": "查缺件清单" if s["history"][-1]["issue"] == "missing" else "查错件清单"}
+def allowed_actions(s: State):
+    facts, q = s["facts"], s["query"]
+    intent = s.get("intent")
+    choices = actions(facts, q)
+    if intent == "resolved":
+        choices = ["结束核查"]
+    elif intent == "unclear":
+        choices = ["确认实收"]
+    elif not facts and intent == "aside":
+        choices = ["查政策" if context.POLICY.search(q) else "查包裹"]
+    elif s["arrival"] and s.get("topic", {}).get("inspect"):
+        if not facts:
+            choices = ["核对装箱清单"]
+        elif facts["packing"].get("conflict") or not facts["packing"]["items"]:
+            choices = ["人工核对实物"]
+        elif "parcel" not in facts:
+            choices = ["查包裹"]
+        else:
+            choices = ["追问实物"]
+    elif not facts and (s["arrival"] or intent in {"correct", "detail", "confirm"}):
+        issue = "missing" if intent == "confirm" else s.get("topic", {}).get("issue")
+        if issue:
+            choices = ["查缺件清单" if issue == "missing" else "查错件清单"]
+    if not facts and UNCERTAIN.search(q):
+        choices = [a for a in choices if TOOLS.get(a) != "part"] or ["追问"]
     if len(s["steps"]) >= MAX_READS:
         choices = [a for a in choices if a not in TOOLS] or ["转人工"]
-    if len(choices) == 1:
-        return {"action": choices[0]}
-    if mode == "model" and usage["calls"] < MAX_CALLS:
-        payload = {"问题": s["query"], "工具结果": observations(s["facts"]), "可选操作": choices}
-        prompt = PROMPT
-        if needs_inspection(s["query"]):
-            prompt += """
+    return choices
+
+
+def decide(s: State):
+    facts, q = s["facts"], s["query"]
+    choices = allowed_actions(s)
+    usage = dict(s["usage"])
+    prompt = PROMPT
+    if needs_inspection(q):
+        prompt += """
 客户正在核实实物。实测、规格或件数异常先核对装箱清单，安装位置问题先查手册。怀疑分箱或未收到时查包裹。
 尺寸、数量不明确就追问实物。只引用与清单相符的条目。清单只说明应发规格，不能证明实收或批准补发。"""
-        try:
-            action = infer(
-                [
-                    {"role": "system", "content": prompt},
-                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-                ],
-                usage,
-                choices,
-            )
-            if action not in choices:
-                raise ValueError("非法操作")
-        except MODEL_ERRORS:
-            mode = "fallback"
-    elif mode == "model":
-        mode = "fallback"
-    if mode != "model":
-        action = route_offline(s, choices)
-    if action not in choices or (len(s["steps"]) >= MAX_READS and action in TOOLS):
-        action = "转人工"
-    return {"action": action, "mode": mode, "usage": usage}
+    action, mode, source = harness.choose(
+        choices,
+        prompt,
+        {"问题": q, "工具结果": observations(facts), "可选操作": choices},
+        mode=s["mode"],
+        usage=usage,
+        started=s["started"],
+        limit=MAX_CALLS,
+        default=lambda: route_offline(s, choices),
+    )
+    return {"action": action, "mode": mode, "usage": usage, "source": source}
 
 
 TOOLS = {
@@ -350,16 +352,14 @@ def act(s: State):
     facts, usage, mode = dict(s["facts"]), dict(s["usage"]), s["mode"]
     key = TOOLS[action]
     start_time = time.perf_counter()
-    step = {"tool": action}
-    with span("care_read", "span", ()) as meta:
-        meta["tool"] = action
+    source = s.get("source", "constraint")
+    step = {"tool": action, "source": source}
+    with harness.read(action, allowed=allowed_actions(s), steps=s["steps"], limit=MAX_READS, source=source):
         if key == "manual":
             if action == "换词检索":
                 facts["rewritten"] = True
                 try:
-                    if usage["calls"] >= MAX_CALLS:
-                        raise ValueError("调用预算用尽")
-                    keywords = infer(
+                    keywords = harness.infer(
                         [
                             {
                                 "role": "system",
@@ -368,9 +368,11 @@ def act(s: State):
                             {"role": "user", "content": query},
                         ],
                         usage,
+                        started=s["started"],
+                        limit=MAX_CALLS,
                     )
                     query = keywords[:80] + " " + query
-                except MODEL_ERRORS:
+                except harness.MODEL_ERRORS:
                     mode = "fallback"
             value = manuals.retrieve(ref, query, original=s["query"])
             step.update(retrieval=value["mode"], documents=[d["id"] for d in value["hits"]])
@@ -393,6 +395,13 @@ def outcome(s):
     items = check.get("items", [])
     detail = "、".join(f"{p['box']} 箱 {p['code']} {p['name']} × {p['expected']}" for p in items)
     verified = "本单应发 " + detail + "。" if detail else ""
+    if action == "结束核查":
+        return {"status": "resolved", "answer": "已按客户反馈结束本次跟进，未创建补发单。"}
+    if action == "确认实收":
+        return {
+            "status": "clarify",
+            "answer": "请在收到包裹后确认配件是否已找到。如有缺件或错件，请说明实际收到的配件。",
+        }
     if action == "人工核对实物":
         return {
             "status": "manual",
@@ -402,6 +411,8 @@ def outcome(s):
         pending = sorted({p["box"] for p in items} & set(facts["parcel"]["pending"]))
         return {
             "status": "logistics",
+            "pending": pending,
+            "inspect": True,
             "answer": verified + "、".join(pending) + " 箱尚未签收，请到货后核对箱内实物。",
         }
     if action == "追问实物":
@@ -439,6 +450,7 @@ def outcome(s):
         if action == "等到货":
             return {
                 "status": "waiting",
+                "pending": pending,
                 "answer": text + "到齐后将重新核查。",
                 "issue": part["issue"],
                 "code": part["code"],
@@ -453,6 +465,16 @@ def outcome(s):
             text += f"已补 {r['prior']} 件，单仓最多可用 {r['available']} 件。"
         if not r["eligible"] or not r.get("available") or r["prior"] >= r["expected"]:
             return {"status": "manual", "answer": text + "请人工复核补发条件。"}
+        if s["arrival"] or (
+            s.get("topic", {}).get("await_claim") and s.get("intent") in {"detail", "correct"}
+        ):
+            return {
+                "status": "clarify",
+                "answer": text + "包裹已到齐，请向客户确认是否仍有缺件或错件。",
+                "issue": part["issue"],
+                "code": part["code"],
+                "await_claim": True,
+            }
         return {
             "status": "candidate",
             "issue": part["issue"],
@@ -464,6 +486,21 @@ def outcome(s):
 
 def finish(s: State):
     result = outcome(s)
+    topic = context.update(s, result)
+    if topic.get("phase"):
+        result["followup"] = {"stage": topic["phase"], "boxes": topic["boxes"], "issue": topic.get("issue")}
+    result["intent"] = s.get("intent", "new")
+    result["trace"] = harness.run_id()
+    result["evidence"] = list(s["facts"])
+    if result["status"] == "candidate":
+        part = s["facts"]["part"]
+        if not (
+            part["code"]
+            and s["facts"]["parcel"]["total"]
+            and not s["facts"]["parcel"]["pending"]
+            and s["facts"]["coverage"]["eligible"]
+        ):
+            raise ValueError("缺少建单核查依据")
     if result.get("issue"):
         result["anchor"] = s["facts"]["part"]["anchor"]
     result.update(
@@ -475,4 +512,4 @@ def finish(s: State):
         ms=round((time.time() - s["started"]) * 1000, 1),
         arrival=s["arrival"],
     )
-    return {"turn": s["turn"] + 1, "history": [*s["history"][-5:], result]}
+    return {"turn": s["turn"] + 1, "history": [*s["history"][-5:], result], "topic": topic}

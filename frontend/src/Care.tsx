@@ -28,7 +28,7 @@ import { api, makeId, time } from './model'
 import { OrderHistory } from './OrderHistory'
 import { CareAdvice } from './CareAdvice'
 import { CareInvestigation } from './CareInvestigation'
-import { CareConsult, ConsultationResult, type ResponseItem } from './CareConsult'
+import { CareConsult, ConsultationResult, type Followup, type ResponseItem } from './CareConsult'
 import './care.css'
 
 type Line = {
@@ -65,6 +65,7 @@ type Row = {
   code?: string
 }
 type Data = {
+  followups: Followup[]
   orders: Line[]
   more_orders: boolean
   more_tickets: boolean
@@ -433,6 +434,26 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
     [tracking, waybill] = useState(''),
     [approve, ask] = useState(false)
   const request = useRef({ payload: '', key: '' })
+  const [followups, setFollowups] = useState(data.followups)
+  const [resumed, reopen] = useState(0)
+  const received = followups.some((item) => item.ref === ref && item.stage === 'review')
+  useEffect(() => setFollowups(data.followups), [data.followups])
+  useEffect(() => {
+    if (id || busy || !followups.some((item) => item.stage === 'waiting')) return
+    let live = true
+    const timer = window.setInterval(async () => {
+      try {
+        const items = await api<Followup[]>('care/followups')
+        if (live) setFollowups(items)
+      } catch (e) {
+        if (live) setError((e as Error).message)
+      }
+    }, 4000)
+    return () => {
+      live = false
+      window.clearInterval(timer)
+    }
+  }, [id, busy, followups])
   function show(t: Ticket) {
     setTicket(t)
     setLine(t.order)
@@ -466,7 +487,7 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
     return () => {
       active = false
     }
-  }, [id, ref])
+  }, [id, ref, received])
   function create(from?: { item: ResponseItem; key: string; turn: number }) {
     const payload = from
       ? {
@@ -513,6 +534,17 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
     type('diagnose')
     sessionStorage.setItem('care-active-line', value)
   }
+  function resume(item: Followup) {
+    sessionStorage.setItem('care-session-' + item.ref, item.key)
+    changeRef(item.ref)
+    type('diagnose')
+    reopen((n) => n + 1)
+    if (item.stage === 'failed') {
+      run(async () => {
+        await api('care/lines/' + item.ref + '/consult/' + item.key + '/retry', {})
+      })
+    }
+  }
   const p = ticket?.proposal,
     r = ticket?.replacement
   const choices = ticket?.suggestion.candidates || []
@@ -556,6 +588,23 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
         )}
       </div>
       <fieldset disabled={busy}>
+        {!id && followups.length > 0 && (
+          <div className="cs-followups" aria-label="我的到货跟进">
+            <b>我的到货跟进 · {followups.length}</b>
+            <div className="cs-flex">
+              {followups.map((item) => (
+                <button key={item.ref + '/' + item.key} onClick={() => resume(item)} data-stage={item.stage}>
+                  {item.ref} ·{' '}
+                  {item.stage === 'failed'
+                    ? '重试核查'
+                    : item.stage === 'review'
+                      ? '已签收，待回访'
+                      : '等 ' + item.boxes.join('、') + ' 箱签收'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {!id && (
           <div className="cs-block">
             <label>订单商品</label>
@@ -677,7 +726,8 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
                 {issue === 'diagnose' ? (
                   <>
                     <CareConsult
-                      key={line.ref}
+                      key={line.ref + '/' + resumed}
+                      followups={followups}
                       order={line.ref}
                       vision={data.vision}
                       busy={busy}

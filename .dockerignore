@@ -5,6 +5,10 @@
 !src/stockpilot/
 !src/stockpilot/*.py
 !src/stockpilot/*.sql
+!src/stockpilot/care/
+!src/stockpilot/care/*.py
+!src/stockpilot/care/*.sql
+!src/stockpilot/care/care_actions.json
 !frontend/
 !frontend/package*.json
 !frontend/index.html

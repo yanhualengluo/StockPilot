@@ -113,9 +113,10 @@
 }
 .cs-title p {
   margin-top: 3px;
-}
-.cs-date {
-  margin-left: 15px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 15px;
 }
 .cs-card,
 .cs-stats {
@@ -715,5 +716,49 @@ div.cs-rank {
   }
   .cs-history-panel .cs-switch {
     flex-wrap: wrap;
+  }
+}
+.cs-advice {
+  padding: 13px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #fafcfc;
+}
+.cs-advice .cs-split,
+.cs-advice .cs-flex {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cs-advice .cs-flex {
+  color: var(--primary);
+}
+.cs-advice .cs-flex small {
+  overflow-wrap: anywhere;
+}
+.cs-advice button {
+  height: 30px;
+  color: var(--primary);
+  font-size: 13px;
+}
+.cs-advice p {
+  border-top: 1px solid var(--edge);
+  padding: 10px 0 5px;
+  margin-top: 10px;
+}
+.cs-advice strong {
+  color: var(--ink);
+  margin-right: 10px;
+}
+.cs-advice .cs-denied {
+  color: #a34125;
+}
+.cs-path {
+  margin-bottom: 8px;
+  color: #456869;
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .cs-advice {
+    padding: 10px 12px;
   }
 }

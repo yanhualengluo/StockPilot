@@ -102,24 +102,33 @@ def open_case(ref, problem, issue, actor, key=None):
         return detail(c, key)
 
 
-def inspect(c, ref, code, claimed, today):
-    # All orders for the same line share this lock, including different case IDs.
-    one(c, "lines", "ref", ref, True)
+def check_part(c, ref, code, claimed):
     line = one(c, "delivery", "ref", ref)
     part = next((p for p in parts(c, line) if p["code"] == code), None)
     if not part:
         raise ValueError("配件不属于订单中的商品版本")
     if not 1 <= claimed <= part["expected"]:
         raise ValueError(f"请核实数量，该订单最多应有 {part['expected']} 件")
-    if not part["delivered"]:
-        return "waiting", f"该配件在 {part['box']} 箱，运单 {part['tracking']} 尚未签收。", None
-    if not line["delivered"]:
-        return "waiting", "还有其他包裹未签收，请在全部到货后核实。", None
-    prior = c.execute(
+    return line, part
+
+
+def replaced(c, ref, code):
+    return c.execute(
         """SELECT coalesce(sum(r.qty),0) AS qty FROM care.replacements r
         JOIN care.cases t ON t.id=r.ticket WHERE t.ref=%s AND r.code=%s""",
         (ref, code),
     ).fetchone()["qty"]
+
+
+def inspect(c, ref, code, claimed, today):
+    # All orders for the same line share this lock, including different case IDs.
+    one(c, "lines", "ref", ref, True)
+    line, part = check_part(c, ref, code, claimed)
+    if not part["delivered"]:
+        return "waiting", f"该配件在 {part['box']} 箱，运单 {part['tracking']} 尚未签收。", None
+    if not line["delivered"]:
+        return "waiting", "还有其他包裹未签收，请在全部到货后核实。", None
+    prior = replaced(c, ref, code)
     qty = claimed - prior
     if qty <= 0:
         return "covered", f"已有补发记录共 {prior} 件，覆盖本次申报数量，请核对运单。", None

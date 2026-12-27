@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { api, makeId, time } from './model'
 import { OrderHistory } from './OrderHistory'
+import { CareAdvice } from './CareAdvice'
 import './care.css'
 
 type Line = {
@@ -273,7 +274,7 @@ export function Care({ hash }: { hash: string }) {
                   {!historical && <span className="cs-date">{data.today}</span>}
                   {!historical && data.model && (
                     <span className={inference?.available ? 'cs-ready' : ''}>
-                      　{inference?.available ? inference.model + ' · 在线' : '模型未就绪'}
+                      {inference?.available ? inference.model + ' · 在线' : '模型未就绪'}
                     </span>
                   )}
                 </p>
@@ -654,6 +655,17 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
                   <b>{ticket.problem}</b>
                   <p role="status">{ticket.reason}</p>
                 </div>
+                {(confirmable || current === 'review') && (
+                  <CareAdvice
+                    key={JSON.stringify([ticket.id, ticket.revision, code, count, line.delivered])}
+                    id={ticket.id}
+                    revision={ticket.revision}
+                    code={code}
+                    count={count}
+                    limit={selected?.expected || 0}
+                    category={line.category}
+                  />
+                )}
                 {confirmable && (
                   <div className="cs-block">
                     <label>

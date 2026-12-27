@@ -1,0 +1,113 @@
+"""Read-only support suggestions from the trained GRPO action head."""
+
+import json
+import os
+from functools import lru_cache
+from pathlib import Path
+from zipfile import BadZipFile
+
+from . import cases
+from .catalog import day
+from .retrieval import rule
+from .simulation import ACTIONS, Episode, Task
+
+
+@lru_cache(maxsize=1)
+def policy():
+    bundle = json.loads(Path(__file__).with_name("care_actions.json").read_text())
+    path = Path(os.getenv("CARE_RL_CACHE", ".runtime/care-rl.npz"))
+    if not path.is_file():
+        return "export", bundle["actions"]
+    import numpy as np
+
+    with np.load(path, allow_pickle=False) as data:
+        if data["sha256"].item() != bundle["sha256"]:
+            raise ValueError("策略缓存和发布版本不一致")
+        hidden, base, a, b = (data[k] for k in ("hidden", "base", "a", "b"))
+        states = {s: i for i, s in enumerate(data["states"].tolist())}
+
+    def predict(observation, legal):
+        # Frozen Qwen features are shared. Score the legal actions using the rank-8 GRPO weights.
+        i = states[observation]
+        scores = base[i] + b @ (a @ hidden[i])
+        if not np.isfinite(scores).all():
+            raise ValueError("动作得分无效")
+        return max(legal, key=scores.__getitem__)
+
+    return "adapter", predict
+
+
+def advise(task):
+    source, actor = policy()
+    episode = Episode(task)
+    while not episode.done:
+        state = episode.observe()
+        if source == "adapter":
+            action = actor(state, episode.legal())
+        else:
+            action = ACTIONS.index(actor[state])
+        episode.step(action)
+    steps = [ACTIONS[i] for i in episode.actions if i < 5]
+    if not episode.success:
+        return {"source": source, "steps": steps, "recommendation": "转人工", "blocked": True}
+    return {
+        "source": source,
+        "steps": steps,
+        "recommendation": ACTIONS[episode.actions[-1]],
+        "blocked": False,
+    }
+
+
+def preview(c, key, revision, code, claimed):
+    ticket = cases.one(c, "cases", "id", key)
+    if revision != ticket["revision"] or ticket["status"] not in ("clarify", "waiting", "manual", "review"):
+        cases.conflict("工单已更新或已结束，请刷新后再核对")
+    if ticket["status"] == "review" and (code, claimed) != (ticket["code"], ticket["claimed"]):
+        cases.conflict("请按当前待审方案核对")
+    ref = ticket["ref"]
+    line, part = cases.check_part(c, ref, code, claimed)
+    item = {"衣柜": "柜体", "柜体": "柜体", "书桌": "书桌"}.get(line["category"])
+    if not item or claimed > 2:
+        raise ValueError("RL 仅支持衣柜、柜体或书桌累计申报 1 至 2 件")
+    signed = line["delivered"]
+    prior = cases.replaced(c, ref, code)
+    terms = rule(c, signed)
+    stock = c.execute(
+        "SELECT coalesce(max(available),0) AS n FROM care.stock WHERE code=%s", (code,)
+    ).fetchone()["n"]
+    allowed = bool(terms and 0 <= (day() - signed).days <= terms["days"])
+    # Counts above two have the same effect on any supported claim.
+    expected = part["expected"]
+    task = Task(
+        False,
+        bool(signed),
+        claimed,
+        expected if expected <= 2 else 4,
+        min(prior, 2),
+        allowed,
+        min(stock, 2),
+        item,
+    )
+    try:
+        result = advise(task)
+    except (KeyError, ValueError, OSError, IndexError, ImportError, BadZipFile):
+        return {
+            "source": "unavailable",
+            "steps": [],
+            "recommendation": "转人工",
+            "blocked": True,
+            "reason": "策略暂不可用，请按原流程核对。",
+        }
+    if result["blocked"]:
+        reason = "策略与核查条件不符，已拦截。请人工复核。"
+    elif not signed:
+        reason = "还有包裹未签收，到齐后再核对配件。"
+    elif prior >= claimed:
+        reason = f"历史已补 {prior} 件，覆盖累计申报数量。"
+    elif not allowed:
+        reason = "签收日没有适用政策或已超期。"
+    elif stock < claimed - prior:
+        reason = "单仓可用库存不足，需确认补货或换货。"
+    else:
+        reason = f"已签收，在补发期内。累计申报 {claimed} 件，已补 {prior} 件，库存充足。"
+    return {**result, "reason": reason}

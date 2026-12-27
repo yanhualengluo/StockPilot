@@ -9,6 +9,7 @@ for k in (
     "API_KEY",
     "CARE_DEMO",
     "CARE_MODEL",
+    "CARE_RL_CACHE",
     "CARE_OLIST_DIR",
     "OIDC_PUBLIC_KEY_FILE",
     "TENANT_ID",

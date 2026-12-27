@@ -6,7 +6,9 @@
 
 将 `CARE_OLIST_DIR` 指向 Olist 的原始 CSV 目录，首次启动后可在[历史回放](http://127.0.0.1:8098/#care-history)核对配送时间。历史订单只读，不参与售后统计。已准备 vLLM 和本地 Qwen3-4B 权重时，可用 `./scripts/start.sh --care` 启动模型辅助识别，候选配件需要人工确认。
 
-运行 `.venv/bin/python evals/care_replay.py --data "$CARE_OLIST_DIR" --out replay.json` 可在隔离库回放家具订单。设置本机 `LLM_URL` 并追加 `--bedroom-model` 可验证卧室家具工单。分箱、客户描述、人工核实、库存和物流回调均为仿真。配件识别和售后动作策略对照的入口分别为 `evals/care_language.py` 和 `training/care_grpo.py`，后者仅在离线仿真中使用。
+运行 `.venv/bin/python evals/care_replay.py --data "$CARE_OLIST_DIR" --out replay.json` 可在隔离库回放家具订单。设置本机 `LLM_URL` 并追加 `--bedroom-model` 可验证卧室家具工单。分箱、客户描述、人工核实、库存和物流回调均为仿真。配件识别和售后动作策略对照的入口分别为 `evals/care_language.py` 和 `training/care_grpo.py`。
+
+在[示例工单 CS-102](http://127.0.0.1:8098/#care/CS-102)点击「查看建议」可核对 GRPO 策略的下一步动作。仅覆盖衣柜、柜体和书桌累计申报 1 至 2 件的情况。建议只读，策略与业务条件冲突时转人工。默认使用导出动作表。训练后运行 `python training/export_care_policy.py --checkpoint .runtime/care-grpo-run/grpo_56.pt` 可同时生成动作表和本地推理缓存，重启后生效。
 
 原[库存调拨](http://127.0.0.1:8098/#home)与训练实验保留独立入口。
 
@@ -14,7 +16,7 @@
 - **调拨流程**　LangGraph 并行查询库存和制度，再根据安全库存、在途数量和单笔限额计算方案。审批时重新检查库存版本。
 - **模型训练**　支持 Qwen3 LoRA 微调、规划器监督训练、终局 GRPO 和分阶段训练。
 
-**v1.3.0** · [版本记录](CHANGELOG.md)
+**v1.4.0** · [版本记录](CHANGELOG.md)
 
 ## 快速启动
 

@@ -7,7 +7,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import Field
 
 from .. import identity
-from . import cases, history, logistics
+from . import advice, cases, history, logistics
 from .analysis import Plan, analyze
 from .catalog import Body, Intake, Key, Qty, day, demo, ingest
 from .retrieval import model_name
@@ -150,6 +150,12 @@ def routes(reviewer):
     def detail(key: Key):
         with connect() as c:
             return cases.detail(c, key)
+
+    @router.post("/cases/{key}/advice")
+    def suggest(key: Key, body: Confirm, actor: str = Depends(analyst)):
+        with connect() as c:
+            c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            return advice.preview(c, key, **body.model_dump())
 
     @router.post("/cases/{key}/confirm")
     def confirm(key: Key, body: Confirm, actor: str = Depends(analyst)):

@@ -1,0 +1,9 @@
+{
+  "scope": "Synthetic combinations of the supported, confirmed-part inputs. Export consistency only.",
+  "checkpoint": "grpo_56",
+  "observable_states": 138,
+  "input_combinations": 432,
+  "identical_steps_decisions_and_guards": 432,
+  "diverted_to_human_by_guard": 4,
+  "writes": false
+}

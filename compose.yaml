@@ -39,6 +39,8 @@ services:
       MODEL_HOME: /models
       LLM_URL: ${LLM_URL:-}
       LLM_MODEL: ${LLM_MODEL:-stockpilot}
+      CARE_MODEL: ${CARE_MODEL:-}
+      CARE_DEMO: ${CARE_DEMO:-0}
       LLM_API_KEY: ${LLM_API_KEY:-}
       MILVUS_URI: ${MILVUS_URI:-/tmp/stockpilot/policies.db}
       TENANT_ID: ${TENANT_ID:-demo}

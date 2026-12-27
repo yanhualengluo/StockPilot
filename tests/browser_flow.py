@@ -48,7 +48,7 @@ def test_ui(workbench, warehouse_service):
         p.on("response", lambda r: errors.append(r.status) if r.status >= 400 else None)
         full = bool(os.getenv("BROWSER_VLLM_PORT"))
         p.set_default_timeout(90000 if full else 8000)
-        p.goto(workbench)
+        p.goto(workbench + "#home")
 
         def button(name):
             p.get_by_role("button", name=name, exact=True).first.click()
@@ -217,5 +217,48 @@ def test_ui(workbench, warehouse_service):
                     "SELECT wh,on_hand-reserved FROM inventory WHERE sku='SKU-1001' AND wh IN ('HZ','SH')"
                 )
             ) == {"HZ": 118, "SH": 182}
+        assert not errors
+        b.close()
+
+
+def test_care_ui(workbench):
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 1380, "height": 980})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("response", lambda r: errors.append(r.status) if r.status >= 400 else None)
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.set_default_timeout(12000)
+        page.goto(workbench)
+
+        def click(label):
+            page.get_by_role("button", name=label, exact=True).click()
+
+        page.get_by_label("订单商品").select_option("SO-1001-1")
+        click("挂衣服的铁棍少了一根")
+        click("创建并核对配件")
+        expect(page.get_by_role("button", name="核实并申请补发")).to_be_disabled()
+        for width in (320, 390, 768, 1280):
+            page.set_viewport_size({"width": width, "height": 890})
+            assert page.evaluate("document.documentElement.scrollWidth") <= width
+        page.locator(".cs-parts button").filter(has_text="P201").click()
+        click("核实并申请补发")
+        click("批准补发")
+        click("确认分配库存")
+        page.get_by_placeholder("补发运单号").fill("YT900")
+        click("登记发货")
+        click("登记补发签收")
+        expect(page.get_by_role("status")).to_contain_text("工单完成")
+        page.reload()
+        expect(page.get_by_role("status")).to_contain_text("工单完成")
+        page.get_by_text("质量分析", exact=True).click()
+        expect(page.locator("button.cs-rank")).to_have_count(2)
+        click("按型号呢")
+        expect(page.locator(".cs-rank").filter(has_text="WD-01 · V2")).to_be_visible()
+        page.locator(".cs-report .cs-row").first.click()
+        expect(page.get_by_role("status")).to_contain_text("工单完成")
+        page.get_by_text("库存调拨", exact=True).click()
+        expect(page.get_by_role("button", name="库存总览", exact=True)).to_be_visible()
         assert not errors
         b.close()

@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 storage = TemporaryDirectory(prefix="sp-test-")
 for k in (
     "API_KEY",
+    "CARE_DEMO",
+    "CARE_MODEL",
     "OIDC_PUBLIC_KEY_FILE",
     "TENANT_ID",
     "WMS_URL",

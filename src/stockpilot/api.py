@@ -11,6 +11,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import db, graph, identity, operations, policy, replenishment, runtime, search, streaming, wms
+from .care import api as care
+from .care import catalog
 from .mcp_service import sidecar
 from .observability import event
 from .query import METRICS
@@ -62,6 +64,7 @@ async def lifespan(app):
     if os.getenv("API_KEY") and not os.getenv("REVIEW_KEY"):
         raise RuntimeError("配置 API_KEY 时请同时设置 REVIEW_KEY")
     await asyncio.to_thread(db.init)
+    await asyncio.to_thread(catalog.init)
     await asyncio.to_thread(operations.rank_shortages)
     async with sidecar():
         task = asyncio.create_task(operations.worker())
@@ -73,7 +76,7 @@ async def lifespan(app):
                 await task
 
 
-app = FastAPI(title="StockPilot · 库存分析与智能调拨", lifespan=lifespan)
+app = FastAPI(title="StockPilot · 家具售后与库存", lifespan=lifespan)
 api = APIRouter(prefix="/api", dependencies=[Depends(authorized)])
 
 
@@ -248,5 +251,6 @@ def synchronize(req: Request, actor: str = Depends(reviewer)):
     return result
 
 
+api.include_router(care.routes(reviewer))
 app.include_router(api)
 app.mount("/assets", StaticFiles(directory=db.HERE / "static/assets", check_dir=False), name="assets")

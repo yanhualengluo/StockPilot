@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stockpilot"
-version = "1.1.0"
-description = "库存分析与跨仓调拨 Agent"
+version = "1.2.0"
+description = "家具售后、质量分析与库存调拨"
 requires-python = ">=3.11,<3.13"
 dependencies = [
  "pyjwt[crypto]>=2.10,<3",
@@ -22,6 +22,7 @@ ml = ["torch>=2.6,<3","transformers>=4.53,<5", "peft>=0.17,<0.19", "accelerate>=
 [dependency-groups]
 dev = ["pytest>=8","ruff>=0.12"]
 [tool.setuptools.package-data]
+"stockpilot.care" = ["*.sql"]
 stockpilot = ["*.sql","*.json","static/*","static/assets/*"]
 [tool.ruff]
 line-length = 110

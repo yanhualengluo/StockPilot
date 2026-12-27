@@ -15,13 +15,15 @@ if [[ "${WMS_DEMO:-0}" == 1 ]]; then
     source .runtime/wms-client.env
     set +a
 fi
-uv sync --frozen --python 3.12 --extra local --extra rag
-if [[ ! -f src/stockpilot/static/index.html ]] || find frontend/src -type f -newer src/stockpilot/static/index.html -print -quit | grep -q .; then
+extras=(--extra local)
+if [[ "${RETRIEVAL:-bm25}" == hybrid ]]; then extras+=(--extra rag); fi
+uv sync --frozen --python 3.12 "${extras[@]}"
+if [[ ! -f src/stockpilot/static/index.html || frontend/index.html -nt src/stockpilot/static/index.html ]] || find frontend/src -type f -newer src/stockpilot/static/index.html -print -quit | grep -q .; then
     (cd frontend && npm ci && npm run build)
 fi
 if [[ -x .ml/bin/python ]]; then export ML_PYTHON="${ML_PYTHON:-$PWD/.ml/bin/python}"; fi
 export ML_PYTHON="${ML_PYTHON:-$PWD/.venv/bin/python}"
-if [[ -d .runtime/bge-m3 && -d .runtime/bge-reranker-v2-m3 ]]; then export RETRIEVAL="${RETRIEVAL:-hybrid}"; fi
+export RETRIEVAL="${RETRIEVAL:-bm25}"
 if [[ "${1:-}" == "--full" && -z "${LLM_URL:-}" ]]; then
     export MODEL_PORT="${MODEL_PORT:-18767}" GPU_UTIL="${GPU_UTIL:-0.55}"
     export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="${GPU_ID:-${CUDA_VISIBLE_DEVICES:-0}}"

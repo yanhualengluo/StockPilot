@@ -1,3 +1,4 @@
+import { Care } from './Care'
 import { useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -290,6 +291,14 @@ function App() {
           <Plus />
           新建调拨
         </button>
+        <button
+          onClick={() => {
+            location.hash = 'care'
+          }}
+        >
+          <Box />
+          售后工作台
+        </button>
         {menu.map((m, i) => (
           <div key={m.id}>
             {(i === 0 || i === 4) && <div className="group">{i === 0 ? '业务工作台' : '管理与追溯'}</div>}
@@ -479,7 +488,8 @@ function App() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
-                  const preview = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'preview'
+                  const preview =
+                    (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'preview'
                   const target = data.warehouses[wh] + ' ' + sku
                   const request = preview ? '采购前核查 ' + target : '给' + target + ' 申请调拨建议'
                   ask(request + (qty ? ' ' + qty + '件' : ''))
@@ -539,4 +549,13 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+function WorkspaceRoot() {
+  const [hash, setHash] = useState(location.hash)
+  useEffect(() => {
+    const listener = () => setHash(location.hash)
+    window.addEventListener('hashchange', listener)
+    return () => window.removeEventListener('hashchange', listener)
+  }, [])
+  return !hash || hash.startsWith('#care') ? <Care hash={hash} /> : <App />
+}
+createRoot(document.getElementById('root')!).render(<WorkspaceRoot />)

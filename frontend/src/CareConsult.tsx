@@ -19,6 +19,7 @@ export type ResponseItem = {
   issue?: 'missing' | 'wrong'
   code?: string
   citation?: Evidence
+  packing?: string
   mode: string
   steps: { tool: string; ms: number; retrieval?: string; code?: string; documents?: string[] }[]
   usage: { calls: number; prompt_tokens?: number; completion_tokens?: number }
@@ -53,6 +54,7 @@ export function ConsultationResult({ item }: { item: ResponseItem }) {
           {item.mode === 'model' ? '模型辅助' : item.mode === 'rules' ? '本地规则' : '模型异常 · 规则回退'}
         </small>
       </div>
+      {item.packing && <p>{item.packing}</p>}
       <p>{item.answer}</p>
       {d && (
         <details className="cs-citation">

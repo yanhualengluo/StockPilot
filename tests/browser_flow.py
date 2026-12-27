@@ -319,6 +319,12 @@ def test_diagnosis_ui(workbench):
             if width in (390, 1360):
                 page.screenshot(path=f".runtime/diagnosis-{width}.png", full_page=True)
         click("清空对话")
+        page.get_by_label("客户描述").fill("左侧挂衣杆装不下，实测90厘米，是不是发错了？")
+        click("开始排查")
+        expect(page.locator(".cs-diagnosis")).to_contain_text("本单应发 B 箱 P201")
+        expect(page.locator(".cs-citation")).to_contain_text("第 6 页")
+        expect(page.get_by_role("button", name="转错件工单")).to_have_count(0)
+        click("清空对话")
         page.get_by_label("客户描述").fill("缺了挂衣杆")
         click("开始排查")
         expect(page.locator(".cs-diagnosis")).to_contain_text("待补充", timeout=18000)

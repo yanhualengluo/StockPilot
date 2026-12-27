@@ -51,7 +51,11 @@ def start(message, history, *, reset=False, arrival=False):
         query = prefix + previous["anchor"] + "，" + message
     elif previous and not re.search("说错|更正|重新|改为|其实|另一个问题", message):
         # Only carry forward an unresolved description. Never reuse stock or delivery.
-        if previous["status"] == "clarify" and previous.get("issue"):
+        if previous.get("inspect") and re.search(
+            r"\d+\s*(?:毫米|厘米|公分|cm|mm)|编号|标签|量了|实测|都是|分别是", message, re.IGNORECASE
+        ):
+            query = previous["query"][:175] + "，" + message
+        elif previous["status"] == "clarify" and previous.get("issue"):
             if re.search("少了|缺了|发错|错发|应当|应该|要的是", message):
                 query = message
             else:
@@ -70,12 +74,16 @@ def start(message, history, *, reset=False, arrival=False):
     }
 
 
-def manifest(ref, question, issue):
+def order_parts(ref, question):
     with connect() as c:
         c.execute("SET TRANSACTION READ ONLY")
         line = cases.one(c, "lines", "ref", ref)
         options = retrieval.parts(c, line)
-    question = retrieval.remove_product_label(question, line)
+    return retrieval.remove_product_label(question, line), options
+
+
+def manifest(ref, question, issue):
+    question, options = order_parts(ref, question)
     match = retrieval.match(question, options, issue, use_model=False)
     items = [p for p in options if p["code"] in match["candidates"]]
     common = set.intersection(*(set(p["aliases"]) for p in items)) if items else set()
@@ -86,6 +94,35 @@ def manifest(ref, question, issue):
         "method": match["method"],
         "anchor": min(shared, key=len) if shared else "",
         "choices": [f"{p['code']} {p['name']}" for p in items[:5]],
+    }
+
+
+def packing(ref, question):
+    """Keep all named variants. Received measurements cannot identify the promised part."""
+    question, options = order_parts(ref, question)
+    text = retrieval.normalize(question)
+    codes = set(retrieval.SKU.findall(retrieval.THREAD.sub(" ", text)))
+    if codes - {retrieval.normalize(p["code"]) for p in options}:
+        return {"items": [], "conflict": True}
+    items = []
+    lengths = set()
+    for p in options:
+        aliases = [p["name"].split("·")[0], *p["aliases"]]
+        named = any(retrieval.normalize(a) in text for a in aliases if a.strip())
+        if named or retrieval.normalize(p["code"]) in codes:
+            items.append({k: p[k] for k in ("code", "name", "box", "expected")})
+            if length := retrieval.specification(p).get("length_mm"):
+                lengths.add(length)
+    if not items or len(items) > 5:
+        return {"items": []}
+    measured = retrieval.attributes(text).get("length_mm", set())
+    same = re.search(r"都(?:是|为|有)?\s*\d|一样长|同样长|长度相同|尺寸相同", text)
+    conflict = bool(lengths and measured - lengths) or bool(same and len(lengths) > 1 and len(measured) == 1)
+    return {
+        "items": items,
+        "conflict": conflict,
+        "lengths": bool(lengths),
+        "measure": bool(lengths and not measured and (same or re.search("不符|长短不对", text))),
     }
 
 
@@ -119,7 +156,41 @@ def read_fact(ref, action, code=None):
         return facts
 
 
-def actions(facts):
+def inspection_actions(facts, question):
+    check = facts.get("packing")
+    manual = facts.get("manual")
+    parcel = facts.get("parcel")
+    if not check:
+        return ["核对装箱清单", "追问", "转人工"] if manual else ["查手册", "核对装箱清单", "追问", "转人工"]
+    if check.get("conflict"):
+        return ["人工核对实物"]
+    if not check["items"]:
+        return ["追问实物"]
+    if parcel and any(p["box"] in parcel["pending"] for p in check["items"]):
+        return ["提示分箱"]
+    if parcel and re.search("漏发|缺件|少发|找不到|没收到|没有收到", question):
+        return ["追问实物"]
+    if not parcel and re.search("箱|快递|包裹|到齐|没到|没收到|少|漏|找不到", question):
+        return ["查包裹", "追问实物", "转人工"]
+    if check["measure"]:
+        return ["追问实物"]
+    choices = []
+    if manual:
+        for i, hit in enumerate(manual["hits"], 1):
+            text = retrieval.normalize(hit["title"] + " " + hit["body"])
+            codes = set(retrieval.SKU.findall(text))
+            if any(retrieval.normalize(p["code"]) in codes for p in check["items"]):
+                choices.append(f"引用第{i}条")
+        if not facts.get("rewritten") and manual["mode"] != "empty":
+            choices.append("换词检索")
+    else:
+        choices.append("查手册")
+    return choices + ["追问实物", "转人工"]
+
+
+def actions(facts, question=""):
+    if needs_inspection(question):
+        return inspection_actions(facts, question)
     if "coverage" in facts:
         return ["汇总核查"]
     part = facts.get("part")
@@ -146,6 +217,14 @@ def actions(facts):
 
 def route_offline(s, choices):
     facts, q = s["facts"], s["query"]
+    if needs_inspection(q):
+        if "核对装箱清单" in choices:
+            return "核对装箱清单"
+        if "查包裹" in choices:
+            return "查包裹"
+        if "查手册" in choices and re.search("装|支座|孔位|对不上|够不到|放不", q):
+            return "查手册"
+        return next((a for a in choices if a.startswith("引用第")), "追问实物")
     if "part" in facts or "policy" in facts or "parcel" in facts:
         return next(
             a
@@ -196,21 +275,46 @@ UNCERTAIN = re.compile(
 )
 
 
+def needs_inspection(question):
+    mismatch = re.search(
+        r"一样长|同样长|长度相同|尺寸相同|规格不符|长度不符|型号不符|长短不对",
+        question,
+    )
+    return bool(
+        mismatch
+        or (
+            UNCERTAIN.search(question)
+            and re.search(
+                r"规格|长度|编号|型号|实测|厘米|毫米|公分|\d\s*(?:cm|mm)|箱|包裹|没到|没收到|少|漏|一样|相同|两根",
+                question,
+                re.IGNORECASE,
+            )
+        )
+    )
+
+
 def decide(s: State):
-    choices = actions(s["facts"])
+    choices = actions(s["facts"], s["query"])
     if not s["facts"] and UNCERTAIN.search(s["query"]):
         choices = [a for a in choices if TOOLS.get(a) != "part"]
     usage, mode = dict(s["usage"]), s["mode"]
     if s["arrival"] and not s["facts"]:
         return {"action": "查缺件清单" if s["history"][-1]["issue"] == "missing" else "查错件清单"}
+    if len(s["steps"]) >= MAX_READS:
+        choices = [a for a in choices if a not in TOOLS] or ["转人工"]
     if len(choices) == 1:
         return {"action": choices[0]}
     if mode == "model" and usage["calls"] < MAX_CALLS:
         payload = {"问题": s["query"], "工具结果": observations(s["facts"]), "可选操作": choices}
+        prompt = PROMPT
+        if needs_inspection(s["query"]):
+            prompt += """
+客户正在核实实物。实测、规格或件数异常先核对装箱清单，安装位置问题先查手册。怀疑分箱或未收到时查包裹。
+尺寸、数量不明确就追问实物。只引用与清单相符的条目。清单只说明应发规格，不能证明实收或批准补发。"""
         try:
             action = infer(
                 [
-                    {"role": "system", "content": PROMPT},
+                    {"role": "system", "content": prompt},
                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
                 ],
                 usage,
@@ -230,6 +334,7 @@ def decide(s: State):
 
 
 TOOLS = {
+    "核对装箱清单": "packing",
     "查缺件清单": "part",
     "查错件清单": "part",
     "查包裹": "parcel",
@@ -269,6 +374,8 @@ def act(s: State):
                     mode = "fallback"
             value = manuals.retrieve(ref, query, original=s["query"])
             step.update(retrieval=value["mode"], documents=[d["id"] for d in value["hits"]])
+        elif key == "packing":
+            value = packing(ref, query)
         elif key == "part":
             value = manifest(ref, query, "missing" if action == "查缺件清单" else "wrong")
             step["code"] = value["code"]
@@ -282,9 +389,40 @@ def act(s: State):
 def outcome(s):
     facts, action = s["facts"], s["action"]
     part = facts.get("part", {})
+    check = facts.get("packing", {})
+    items = check.get("items", [])
+    detail = "、".join(f"{p['box']} 箱 {p['code']} {p['name']} × {p['expected']}" for p in items)
+    verified = "本单应发 " + detail + "。" if detail else ""
+    if action == "人工核对实物":
+        return {
+            "status": "manual",
+            "answer": verified + "实物描述与本版清单有出入，请提供配件标签和尺寸照片，交由人工核实。",
+        }
+    if action == "提示分箱":
+        pending = sorted({p["box"] for p in items} & set(facts["parcel"]["pending"]))
+        return {
+            "status": "logistics",
+            "answer": verified + "、".join(pending) + " 箱尚未签收，请到货后核对箱内实物。",
+        }
+    if action == "追问实物":
+        if "parcel" in facts:
+            return {
+                "status": "clarify",
+                "answer": verified + "对应包裹已签收，请核对箱内实收数量并提供标签照片。",
+                "inspect": True,
+            }
+        request = (
+            "请分别量一下配件长度，告知实测尺寸和标签编号。"
+            if check.get("lengths")
+            else ("请补充实物名称、标签编号和收到的数量。")
+        )
+        return {"status": "clarify", "answer": verified + request, "inspect": True}
     if action.startswith("引用第"):
         d = facts["manual"]["hits"][int(action[3]) - 1]
-        return {"status": "guide", "answer": d["body"], "citation": d}
+        result = {"status": "guide", "answer": d["body"], "citation": d}
+        if verified:
+            result["packing"] = verified
+        return result
     if action == "追问配件":
         choices = "、".join(part["choices"])
         hint = "请确认应发配件的编号、位置或尺寸。"

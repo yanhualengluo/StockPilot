@@ -250,3 +250,72 @@ def test_reviewed_photo_label_and_case_binding(service):
     ticket = service.post(BASE + "/cases", json=body).json()
     assert ticket["suggestion"]["code"] == "P202"
     assert ask(service, url, "缺少 WD-01 V1 P202", 1, reset=True)["status"] == "clarify"
+
+
+def test_measurement_follow_up_reloads_order_without_approving_a_claim(service):
+    before = ledger()
+    url = path()
+    first = ask(service, url, "两根挂衣杆一样长，左边装不上，是不是发错了？")
+    assert first["status"] == "clarify" and "实测" in first["answer"]
+    assert all(x in first["answer"] for x in ("90 cm", "45 cm", "P201", "P202"))
+    assert not first.get("code") and "P101" not in first["answer"]
+    measured = ask(service, url, "两根都是45厘米", 1)
+    assert measured["status"] == "manual" and "有出入" in measured["answer"]
+    assert [s["tool"] for s in measured["steps"]] == ["核对装箱清单"]
+    assert not measured.get("issue") and not measured.get("citation")
+    fresh = ask(service, url, "更正，缺一个合页", 2)
+    assert fresh["status"] == "candidate" and fresh["code"] == "P203"
+    assert ledger() == before
+
+
+def test_suspected_split_box_checks_only_the_related_box(service):
+    before = ledger()
+    question = "只收到A箱，挂衣杆没收到，可能漏发了吗？"
+    pending = ask(service, path("SO-1002-1"), question)
+    assert pending["status"] == "logistics" and "B 箱尚未签收" in pending["answer"]
+    assert [s["tool"] for s in pending["steps"]] == ["核对装箱清单", "查包裹"]
+    unrelated = ask(service, path("SO-1002-1"), "只收到A箱，合页可能漏发了吗？")
+    assert unrelated["status"] == "clarify" and "B 箱" not in unrelated["answer"]
+    assert "P203" in unrelated["answer"] and "× 4" in unrelated["answer"]
+    mismatch = ask(service, path(), "P101编号是不是发错了？")
+    assert mismatch["status"] == "manual" and "P101" not in mismatch["answer"]
+    old = ask(service, path("SO-1003-1"), "挂衣杆长度不符，会不会发错了？")
+    assert "120 cm" in old["answer"] and "P201" not in old["answer"]
+    assert ledger() == before
+
+
+@pytest.mark.parametrize("first", ["核对装箱清单", "查手册"])
+def test_model_can_cross_check_manual_and_specs_in_either_order(service, monkeypatch, first):
+    before = ledger()
+    tools = [first, "查手册" if first == "核对装箱清单" else "核对装箱清单"]
+    calls = []
+
+    def select(messages, choices, **kwargs):
+        payload = json.loads(messages[-1]["content"])
+        assert not set(choices).intersection({"查错件清单", "查缺件清单", "查补发与库存"})
+        assert not set(tools[: len(calls)]).intersection(choices)
+        assert not any(key in str(payload) for key in (ORDER, "tracking", "delivered", "P101"))
+        calls.append(payload["工具结果"])
+        if len(calls) <= 2:
+            return tools[len(calls) - 1]
+        assert calls[-1]["packing"]["items"][0]["code"] == "P201"
+        assert calls[-1]["手册"]
+        return next(c for c in choices if c.startswith("引用第"))
+
+    monkeypatch.setenv("LLM_URL", "http://example.invalid")
+    monkeypatch.setattr(llm, "complete", select)
+    row = ask(service, path(), "左侧挂衣杆装不下，实测90厘米，是不是发错了？")
+    assert row["status"] == "guide" and row["mode"] == "model"
+    assert row["answer"] == row["citation"]["body"] and row["citation"]["edition"] == "V2"
+    assert "P201" in row["packing"] and [s["tool"] for s in row["steps"]] == tools
+    assert ledger() == before
+
+
+def test_suspected_mismatch_enforces_read_budget_and_falls_back(service, monkeypatch):
+    monkeypatch.setenv("LLM_URL", "http://example.invalid")
+    monkeypatch.setattr(llm, "complete", lambda *args, **kwargs: "查错件清单")
+    monkeypatch.setattr(diagnosis, "MAX_READS", 1)
+    row = ask(service, path(), "左侧挂衣杆装不下，实测90厘米，是不是发错了？")
+    assert row["mode"] == "fallback" and row["status"] == "clarify"
+    assert len(row["steps"]) == 1 and row["steps"][0]["tool"] == "核对装箱清单"
+    assert not row.get("code") and not row.get("issue")

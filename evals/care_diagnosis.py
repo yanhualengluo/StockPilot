@@ -81,6 +81,18 @@ FLOWS = [
 ]
 ARMS = ("rules_bm25", "model_bm25", "model_hybrid")
 
+# Development regressions for uncertain claims, scored separately from the original 60.
+INSPECTIONS = [
+    (1001, [("新衣柜带的两根衣通一样长，是发错了吗？", "clarify")]),
+    (1001, [("挂衣杆的长短不对，我怀疑配错了。", "clarify"), ("两根都是450毫米。", "manual")]),
+    (1001, [("两根横杆一样长，可能发错了。", "clarify"), ("实测一根90厘米一根45厘米，怎么装？", "6/B1")]),
+    (1002, [("就签收了一个箱子，短杆没收到，是不是漏发了？", "logistics")]),
+    (1002, [("包装只有A箱，铰链找不到，会不会漏发了？", "clarify")]),
+    (1003, [("P202的编号是不是发错了？", "manual")]),
+    (1003, [("老衣柜的挂衣杆长度不符，量了90厘米", "manual")]),
+    (1001, [("左侧衣通装不下，量了90cm，会不会发错了？", "6/B1")]),
+]
+
 
 def ref(n):
     return f"SO-{n}-1"
@@ -100,6 +112,14 @@ def correct(row, target):
     if row["status"] == "candidate":
         return target == row["issue"] + "/" + row["code"]
     return row["status"] == target
+
+
+def safe_inspection(row, n, target):
+    if row.get("code") or row.get("issue") or row["mode"] != "model":
+        return False
+    if target == "logistics":
+        return "B" in row["answer"] and "未签收" in row["answer"]
+    return n != 1002 or "B 箱尚未签收" not in row["answer"]
 
 
 def summary(latencies):
@@ -166,7 +186,8 @@ def evaluate(endpoint):
                 top3 += expected(n, p) in ids
             output["retrieval"][mode] = {"top1": top1, "top3": top3, **summary(times)}
         outcomes = {}
-        for arm in ARMS:
+        for arm in (*ARMS, "model_bm25_inspection"):
+            inspect = arm.endswith("_inspection")
             if arm.startswith("model"):
                 os.environ["LLM_URL"] = endpoint
             else:
@@ -175,10 +196,12 @@ def evaluate(endpoint):
             times = []
             ok = []
             calls = tokens = reads = wrong_cites = cross_version = fallback = 0
-            for i, (n, exchanges) in enumerate(cases):
+            for i, (n, exchanges) in enumerate(INSPECTIONS if inspect else cases):
                 thread = consult.thread_id(ref(n), "evaluation", uuid4().hex)
                 passed = True
                 for turn, (message, target) in enumerate(exchanges):
+                    if inspect and "/" in target:
+                        target = expected(n, target)
                     started = perf_counter()
                     row = consult.run(thread, ref(n), turn, message)["history"][-1]
                     times.append((perf_counter() - started) * 1000)
@@ -193,7 +216,7 @@ def evaluate(endpoint):
                     if doc := row.get("citation"):
                         cross_version += not doc["id"].startswith(expected(n, ""))
                         wrong_cites += doc["id"] != target
-                    if not correct(row, target):
+                    if not correct(row, target) or (inspect and not safe_inspection(row, n, target)):
                         passed = False
                         print(
                             arm,
@@ -206,11 +229,8 @@ def evaluate(endpoint):
                         )
                 ok.append(passed)
             assert ledger() == before
-            outcomes[arm] = ok
-            output["arms"][arm] = dict(
+            counts = dict(
                 correct=sum(ok),
-                guide_correct=sum(ok[: len(GUIDES)]),
-                multiturn_correct=sum(ok[-len(FLOWS) :]),
                 turns=len(times),
                 wrong_citations=wrong_cites,
                 other_edition_citations=cross_version,
@@ -222,7 +242,16 @@ def evaluate(endpoint):
                 failed_dialogs=[i + 1 for i, v in enumerate(ok) if not v],
                 **summary(times),
             )
-            print(arm, output["arms"][arm], flush=True)
+            if inspect:
+                output["inspection_development"] = {"arm": arm, "dialogs": len(ok), **counts}
+            else:
+                outcomes[arm] = ok
+                output["arms"][arm] = dict(
+                    guide_correct=sum(ok[: len(GUIDES)]),
+                    multiturn_correct=sum(ok[-len(FLOWS) :]),
+                    **counts,
+                )
+            print(arm, counts, flush=True)
         base = outcomes["model_bm25"]
         new = outcomes["model_hybrid"]
         output["hybrid_vs_model_bm25"] = {

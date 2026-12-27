@@ -4,12 +4,12 @@ from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from psycopg.errors import UniqueViolation
+from psycopg.errors import QueryCanceled, UniqueViolation
 from pydantic import Field
 
 from .. import identity
 from .. import inference as ml_runtime
-from . import advice, cases, consult, history, logistics
+from . import advice, cases, consult, history, investigation, logistics
 from .analysis import Plan, analyze
 from .catalog import Body, Intake, Key, Qty, day, demo, ingest
 from .retrieval import model_name
@@ -245,5 +245,12 @@ def routes(reviewer):
     @router.post("/analysis")
     def query(body: Question, actor: str = Depends(analyst)):
         return analyze(body.question, body.previous)
+
+    @router.post("/analysis/investigate")
+    def investigate(body: investigation.Request, actor: str = Depends(analyst)):
+        try:
+            return investigation.investigate(body)
+        except QueryCanceled as exc:
+            raise HTTPException(503, "调查超时，请缩短时段或选定一个分组") from exc
 
     return router

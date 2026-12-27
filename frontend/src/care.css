@@ -900,3 +900,45 @@ div.cs-rank {
 .cs-packages > summary[hidden] {
   display: none;
 }
+.cs-investigation {
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+.cs-investigation .cs-split,
+.cs-findings .cs-flex {
+  flex-wrap: wrap;
+}
+.cs-investigation button {
+  background: #eff9f5;
+  color: var(--primary);
+  border-color: #c2dfd5;
+}
+.cs-investigation button:hover {
+  background: #e1f4ec;
+}
+.cs-findings {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+.cs-findings strong,
+.cs-findings summary {
+  color: var(--primary);
+}
+.cs-findings p {
+  color: #496764;
+}
+.cs-findings details {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.cs-findings ol {
+  border-radius: 9px;
+  background: #f5f8f8;
+  padding: 6px 14px 6px 32px;
+}
+.cs-findings li {
+  padding: 6px 0;
+}

@@ -78,6 +78,19 @@ CREATE OR REPLACE VIEW care.evidence AS
  SELECT t.id,t.ref,t.issue,t.status,t.problem,t.code,t.opened,p.name AS part,
         EXISTS(SELECT FROM care.actions a WHERE a.ticket=t.id AND a.status='waiting') AS waited
  FROM care.cases t LEFT JOIN care.parts p ON t.code=p.code;
+
+-- A part is tied to its purchased edition and box, not to the last box on the order.
+CREATE OR REPLACE VIEW care.complaint_checks AS
+ SELECT t.id,t.ref,t.code,t.opened,t.status,b.box,p.delivered AS box_signed,
+   r.ticket IS NOT NULL AS approved,
+   EXISTS(SELECT FROM care.parcels a WHERE a.ref=t.ref AND a.box<>b.box
+          AND a.delivered<t.opened) AS other_box_before, part.name AS part
+ FROM care.cases t JOIN care.lines l USING(ref)
+ LEFT JOIN care.bom b ON (b.model,b.edition,b.code)=(l.model,l.edition,t.code)
+ LEFT JOIN care.parts part ON part.code=b.code
+ LEFT JOIN care.parcels p ON p.ref=t.ref AND p.box=b.box
+ LEFT JOIN care.replacements r ON r.ticket=t.id
+ WHERE t.issue='missing';
 DO $$ BEGIN
  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='care_reader') THEN
    CREATE ROLE care_reader NOLOGIN;
@@ -85,7 +98,7 @@ DO $$ BEGIN
 END $$;
 GRANT care_reader TO CURRENT_USER;
 GRANT USAGE ON SCHEMA care TO care_reader;
-GRANT SELECT ON care.quality,care.evidence TO care_reader;
+GRANT SELECT ON care.quality,care.evidence,care.complaint_checks TO care_reader;
 
 -- Historical order data is intentionally excluded from care.quality and all write workflows.
 CREATE TABLE IF NOT EXISTS care.olist (

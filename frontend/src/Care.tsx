@@ -27,6 +27,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { api, makeId, time } from './model'
 import { OrderHistory } from './OrderHistory'
 import { CareAdvice } from './CareAdvice'
+import { CareInvestigation } from './CareInvestigation'
 import { CareConsult, ConsultationResult, type ResponseItem } from './CareConsult'
 import './care.css'
 
@@ -896,14 +897,16 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
   )
 }
 
-type Point = { n: number; d: number; value: number | null }
-type Result = {
+export type Point = { n: number; d: number; value: number | null }
+export type Result = {
   metric: string
   definition: string
   unit: string
   sql: string
   params: { start: string; end: string; begin: string }
   plan: {
+    dimension: 'all' | 'warehouse' | 'model' | 'category'
+    metric: string
     days: number
     grain: 'summary' | 'day' | 'week'
     order: 'value' | 'rise' | 'fall'
@@ -1074,6 +1077,7 @@ function Analysis() {
           </p>
         )}
       </div>
+      {data && !busy && !error && <CareInvestigation key={scope} plan={data.plan} bucket={scope} />}
       {data && (
         <div className="cs-report">
           <div className="cs-card cs-pad">

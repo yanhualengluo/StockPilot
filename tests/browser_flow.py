@@ -337,3 +337,50 @@ def test_diagnosis_ui(workbench):
         expect(page.get_by_role("button", name="核实并申请补发")).to_be_disabled()
         assert not errors, errors
         browser.close()
+
+
+def test_investigation_ui(workbench):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 1360, "height": 980})
+        requests, errors = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on(
+            "request", lambda r: requests.append(r.post_data_json) if r.url.endswith("/investigate") else None
+        )
+        page.goto(workbench + "#care-analysis")
+        panel = page.get_by_role("region", name="缺件投诉调查")
+        run = panel.get_by_role("button", name="调查缺件投诉")
+        expect(run).to_be_visible()
+        expect(page.get_by_text("缺件补发率", exact=True)).to_be_visible()
+        assert not requests
+        run.click()
+        expect(panel).to_contain_text("P201", timeout=30000)
+        assert requests[0]["plan"]["metric"] == "reported" and "bucket" not in requests[0]
+        panel.locator("summary").click()
+        expect(panel.locator("ol")).to_contain_text("追查补发配件")
+        for width in (320, 390, 768, 1360):
+            page.set_viewport_size({"width": width, "height": 980})
+            assert page.evaluate("document.documentElement.scrollWidth") <= width
+        page.locator("button.cs-rank").filter(has_text="杭州仓").click()
+        expect(run).to_be_visible()
+        expect(panel).not_to_contain_text("P201")
+        expect(panel).to_contain_text("杭州仓")
+        run.click()
+        expect(panel).to_contain_text("P201", timeout=30000)
+        assert len(requests) == 2 and requests[1]["bucket"] == "杭州仓"
+        page.get_by_role("button", name="按型号看缺件投诉率").click()
+        expect(run).to_be_visible()
+        expect(panel).not_to_contain_text("杭州仓")
+        assert len(requests) == 2
+        page.locator("button.cs-rank").filter(has_text="WD-01 · V2").click()
+        run.click()
+        link = panel.get_by_role("link").first
+        expect(link).to_be_visible(timeout=30000)
+        assert requests[-1]["plan"]["dimension"] == "model" and requests[-1]["bucket"] == "WD-01 · V2"
+        ticket = link.inner_text()
+        link.click()
+        expect(page).to_have_url(workbench + "#care/" + ticket)
+        expect(page.get_by_role("status")).to_be_visible()
+        assert not errors
+        browser.close()

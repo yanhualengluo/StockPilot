@@ -163,6 +163,8 @@ def test_question_and_evidence(care):
     assert follow["plan"]["category"] == "衣柜" and follow["plan"]["dimension"] == "model"
     assert query(care, "近30天各品类错件率").status_code == 200
     assert query(care, "按型号看缺件投诉率").status_code == 200
+    plan = query(care, "最近两周衣柜的缺件投诉率为什么上涨？").json()["plan"]
+    assert plan["days"] == 14 and plan["category"] == "衣柜" and plan["metric"] == "reported"
     assert query(care, "各仓库平均补发成本").json()["unit"] == "元"
     assert query(care, "今日销售额").status_code == 422
     assert query(care, "近30天神秘仓缺件率").status_code == 422
@@ -396,3 +398,152 @@ def test_verified_staff_buckets_use_route_templates(care, monkeypatch):
         care.post(BASE + "/analysis", headers={"X-API-Key": "a"}, json={"question": "缺件率"}).status_code
         == 200
     )
+
+
+INVESTIGATE = BASE + "/analysis/investigate"
+
+
+def test_investigation_uses_analyst_scope_and_read_only_snapshot(care, monkeypatch):
+    from stockpilot import identity
+    from stockpilot.care import investigation
+
+    def records():
+        with db.connect() as c:
+            return [
+                c.execute(f"SELECT * FROM care.{table} ORDER BY 1,2").fetchall()
+                for table in ("stock", "cases", "replacements", "actions")
+            ]
+
+    before = records()
+    d = query(care, "上个月按型号看杭州仓缺件投诉率").json()
+    row = next(r for r in d["rows"] if r["bucket"] == "WD-01 · V2")
+    body = {"plan": d["plan"], "bucket": row["bucket"]}
+    result = care.post(INVESTIGATE, json=body).json()
+    assert result["overall"] == {k: row[k] for k in ("previous", "current")}
+    assert result["period"] == {**d["params"], "bucket": row["bucket"]}
+    assert result["focus"] == [] and result["lead"]["current"] == 3
+    assert "P201" in result["lead"]["label"] and result["tickets"] == ["EX-001", "EX-005", "EX-007"]
+    assert records() == before
+    bad = care.post(INVESTIGATE, json={**body, "bucket": "x' OR true --"}).json()
+    assert bad["status"] == "insufficient" and not bad["steps"]
+    assert care.post(INVESTIGATE, json={"plan": {"metric": "missing"}}).status_code == 422
+    assert care.post(INVESTIGATE, json={**body, "sql": "SELECT 1"}).status_code == 422
+    monkeypatch.setattr(investigation, "MAX_RECORDS", 2)
+    assert care.post(INVESTIGATE, json=body).status_code == 422
+    monkeypatch.setattr(identity, "enabled", lambda: True)
+    monkeypatch.setattr(identity, "principal", lambda token: ("viewer", {"viewer"}))
+    assert care.post(INVESTIGATE, headers={"X-API-Key": "viewer"}, json=body).status_code == 403
+
+
+def test_investigation_split_chronology_and_order_deduplication(care, monkeypatch):
+    from stockpilot import llm
+
+    monkeypatch.setenv("LLM_URL", "http://example.invalid")
+    monkeypatch.setattr(llm, "complete", lambda *a, **kw: pytest.fail("no model needed"))
+    body = {
+        "plan": {"metric": "reported", "dimension": "model", "warehouse": "杭州仓"},
+        "bucket": "WD-01 · V2",
+    }
+    with db.connect() as c:
+        c.execute("TRUNCATE care.cases CASCADE")
+    stable = care.post(INVESTIGATE, json=body).json()
+    assert stable["status"] == "stable" and not stable["steps"] and not stable["usage"]["calls"]
+    with db.connect() as c:
+        c.execute("UPDATE care.parcels SET delivered='2026-05-26' WHERE ref='SO-1001-1' AND box='A'")
+        c.execute("""INSERT INTO care.cases(id,ref,issue,problem,owner_name,code,claimed,status,
+            reason,suggestion,opened) SELECT 'claim-' || i,'SO-1001-1','missing','挂衣杆','qa','P201',
+            1,'closed','核对签收','{}','2026-05-28' FROM generate_series(1,30) i""")
+    result = care.post(INVESTIGATE, json=body).json()
+    assert result["lead"]["tool"] == "核对分箱签收"
+    assert result["lead"]["current"] == result["overall"]["current"]["n"] == len(result["tickets"]) == 1
+    assert result["lead"]["residual"]["current"]["n"] == 0
+    assert result["mode"] == "direct" and len(result["steps"]) == 1
+    # One additional claim beyond the 25 examples invalidates an order-wide finding.
+    for code, opened in [("P203", "2026-05-28"), ("P201", "2026-05-30"), ("P201", "2026-05-26")]:
+        with db.connect() as c:
+            c.execute("UPDATE care.cases SET code=%s,opened=%s WHERE id='claim-9'", (code, opened))
+        r = care.post(INVESTIGATE, json=body).json()
+        assert r["status"] == "inconclusive" and r["lead"] is None and not r["tickets"]
+
+
+def test_investigation_model_uses_previous_observations_only(care, monkeypatch):
+    import json
+
+    from stockpilot import llm
+    from stockpilot.care import investigation as inv
+
+    trace = []
+
+    def choose(messages, *, choices, **options):
+        data = json.loads(messages[1]["content"])
+        assert not any(
+            s in str(data) for s in ("EX-", "SO-", "CS-", "YT", "挂衣杆", "演示", "P201", "杭州仓")
+        )
+        assert not set(trace).intersection(choices)
+        assert [x["工具"] for x in data["已核查"]] == trace
+        if trace:
+            assert data["已核查"][0]["本期匹配订单"] == 0
+        tool = next(x for x in (inv.PARCEL, inv.WAREHOUSE, inv.MODEL, inv.PART) if x in choices)
+        trace.append(tool)
+        return tool
+
+    monkeypatch.setenv("LLM_URL", "http://example.invalid")
+    monkeypatch.setattr(llm, "complete", choose)
+    d = query(care, "近30天各仓库缺件投诉率").json()
+    assert not trace
+    result = care.post(INVESTIGATE, json={"plan": d["plan"]}).json()
+    assert trace == [inv.PARCEL, inv.WAREHOUSE, inv.MODEL]
+    assert result["mode"] == "model" and result["usage"]["calls"] == len(trace)
+    assert result["overall"]["current"] == {"n": 8, "d": 32, "value": 25.0}
+    assert result["focus"] == ["杭州仓", "WD-01 · V2"]
+    assert result["steps"][-1]["source"] == "constraint"
+    assert len(result["steps"]) <= inv.MAX_STEPS
+    assert result["lead"]["tool"] == inv.PART and result["lead"]["residual"]["current"]["n"] == 0
+
+
+@pytest.mark.parametrize("offline", [False, True])
+def test_investigation_falls_back_once(care, monkeypatch, offline):
+    import httpx
+
+    from stockpilot import llm
+
+    body = {"plan": {"metric": "reported", "warehouse": "广州仓"}}
+    baseline = care.post(INVESTIGATE, json=body).json()
+    assert baseline["mode"] == "rules" and not baseline["usage"]["calls"]
+
+    def invalid(*a, **kw):
+        if offline:
+            raise httpx.ReadTimeout("offline")
+        return "批准补发"
+
+    monkeypatch.setenv("LLM_URL", "http://example.invalid")
+    monkeypatch.setattr(llm, "complete", invalid)
+    r = care.post(INVESTIGATE, json=body).json()
+    assert r["mode"] == "fallback" and r["usage"]["calls"] == 1
+    assert r["steps"] == baseline["steps"] and r["lead"] == baseline["lead"]
+
+
+def test_investigation_stops_when_one_check_covers_increase(care, monkeypatch):
+    from stockpilot import llm
+    from stockpilot.care import investigation as inv
+
+    monkeypatch.setenv("LLM_URL", "http://example.invalid")
+    plan = {"metric": "reported", "dimension": "model", "warehouse": "杭州仓"}
+    body = {"plan": plan, "bucket": "WD-01 · V2"}
+
+    def choose_part(messages, *, choices, **kwargs):
+        assert choices == [inv.PARCEL, inv.PART]
+        return inv.PART
+
+    monkeypatch.setattr(llm, "complete", choose_part)
+    r = care.post(INVESTIGATE, json=body).json()
+    assert [s["tool"] for s in r["steps"]] == [inv.PART]
+    assert r["lead"]["current"] == r["overall"]["current"]["n"] == 3
+    assert r["lead"]["residual"]["current"]["d"] == r["overall"]["current"]["d"]
+    with db.connect() as c:
+        c.execute("UPDATE care.parcels SET delivered='2026-05-26' WHERE ref='SO-2001-1' AND box='A'")
+        c.execute("UPDATE care.cases SET opened='2026-05-28' WHERE id='EX-001'")
+    monkeypatch.setattr(llm, "complete", lambda *args, **kwargs: inv.PARCEL)
+    r = care.post(INVESTIGATE, json=body).json()
+    assert [s["tool"] for s in r["steps"]] == [inv.PARCEL, inv.PART]
+    assert r["steps"][0]["current"] == 0 and r["lead"]["current"] == 3

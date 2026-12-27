@@ -1,6 +1,7 @@
 """Compile a limited Chinese metric vocabulary to parameterized, read-only queries."""
 
 import re
+from contextlib import contextmanager
 from datetime import timedelta
 from typing import Literal
 
@@ -86,14 +87,18 @@ def understand(q, previous, facets):
     if "dimension" not in fields and re.search("为什么|为何|原因|分析", rest):
         fields["dimension"] = "warehouse"
 
-    periods = re.findall(r"[0-9]+\s*[天日]|上个?月|一个月|一周", rest)
+    periods = re.findall(r"[0-9]+\s*[天日周]|上个?月|一个月|[一两二]周", rest)
     if len(periods) > 1:
         raise ValueError("一次只能查询一个统计时间范围")
     if periods:
         period = periods[0]
         rest = rest.replace(period, " ")
         fields["period"] = "last_month" if period.startswith("上") else "rolling"
-        fields["days"] = int(period[:-1]) if period[0].isdigit() else (7 if period == "一周" else 30)
+        if period.endswith("周"):
+            weeks = int(period[:-1]) if period[0].isdigit() else (1 if period == "一周" else 2)
+            fields["days"] = weeks * 7
+        else:
+            fields["days"] = int(period[:-1]) if period[0].isdigit() else 30
         if not 1 <= fields["days"] <= 365:
             raise ValueError("支持最近 1 到 365 天")
     if re.search("趋势|走势", rest):
@@ -131,20 +136,27 @@ def window(plan, today):
     return {"begin": begin, "start": start, "end": end}
 
 
-def compile_query(plan):
+def scoped_orders(plan, bucket=None):
     expr = DIMENSIONS[plan.dimension]
-    measure = METRICS[plan.metric][2]
     where = ["signed BETWEEN %(begin)s AND %(end)s"]
     args = window(plan, day())
     for field in ("category", "model", "warehouse"):
         if value := getattr(plan, field):
             where.append(f"{field}=%({field})s")
             args[field] = value
+    if bucket is not None:
+        where.append(f"({expr})=%(bucket)s")
+        args["bucket"] = bucket
+    return f"SELECT *, {expr} AS bucket FROM care.quality WHERE " + " AND ".join(where), args
+
+
+def compile_query(plan):
+    scope, args = scoped_orders(plan)
+    measure = METRICS[plan.metric][2]
     numerator = f"count(DISTINCT order_no) FILTER(WHERE {measure})"
     denominator = "count(DISTINCT order_no)"
     if plan.metric in ("cost", "total_cost"):
         numerator, denominator = "sum(fen)", "sum(shipments)"
-    scope = f"SELECT *, {expr} AS bucket FROM care.quality WHERE " + " AND ".join(where)
     sql = f"""WITH scoped AS ({scope})
         SELECT bucket, signed >= %(start)s AS current, {numerator} AS numerator,
                {denominator} AS denominator, NULL::date AS point
@@ -188,12 +200,18 @@ def compile_query(plan):
     return sql, evidence, breakdown, args
 
 
-def analyze(q, previous):
+@contextmanager
+def reader():
     with connect() as c:
         c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         c.execute("SET LOCAL ROLE care_reader")
         c.execute("SET LOCAL search_path=pg_catalog")
         c.execute("SET LOCAL statement_timeout='3s'")
+        yield c
+
+
+def analyze(q, previous):
+    with reader() as c:
         facets = c.execute("""SELECT array_agg(DISTINCT category) category,
                    array_agg(DISTINCT warehouse) warehouse,array_agg(DISTINCT model) model
                    FROM care.quality""").fetchone()

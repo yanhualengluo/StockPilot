@@ -8,7 +8,7 @@
 
 运行 `.venv/bin/python evals/care_replay.py --data "$CARE_OLIST_DIR" --out replay.json` 可在隔离库回放家具订单。设置本机 `LLM_URL` 并追加 `--bedroom-model` 可验证卧室家具工单。分箱、客户描述、人工核实、库存和物流回调均为仿真。配件识别和售后动作策略对照的入口分别为 `evals/care_language.py` 和 `training/care_grpo.py`。
 
-在[示例工单 CS-102](http://127.0.0.1:8098/#care/CS-102)点击「查看建议」按实际审批规则只读核查，提交和批准时重新校验。衣柜、柜体或书桌累计申报 1 至 2 件时，可点「对照 RL」查看 GRPO 策略。策略冲突时拦截，默认使用导出动作表。训练后运行 `python training/export_care_policy.py --checkpoint .runtime/care-grpo-run/grpo_56.pt` 可同时生成动作表和本地推理缓存，重启后生效。
+在[示例工单 CS-102](http://127.0.0.1:8098/#care/CS-102)点击「查看建议」默认显示 GRPO 建议，点击「对照规则」可手动核查。RL 支持衣柜、柜体和书桌累计申报 1 至 2 件，其他情况可点「按规则核查」。策略异常或冲突时转人工。补发仍需人工审批，提交和批准时重新校验。无本地推理缓存时使用导出动作表。训练后运行 `python training/export_care_policy.py --checkpoint .runtime/care-grpo-run/grpo_56.pt` 可同时生成动作表和本地推理缓存，重启后生效。
 
 原[库存调拨](http://127.0.0.1:8098/#home)与训练实验保留独立入口。
 
@@ -16,7 +16,7 @@
 - **调拨流程**　LangGraph 并行查询库存和制度，再根据安全库存、在途数量和单笔限额计算方案。审批时重新检查库存版本。
 - **模型训练**　支持 Qwen3 LoRA 微调、规划器监督训练、终局 GRPO 和分阶段训练。
 
-**v1.5.0** · [版本记录](CHANGELOG.md)
+**v1.5.1** · [版本记录](CHANGELOG.md)
 
 ## 快速启动
 

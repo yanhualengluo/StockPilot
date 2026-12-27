@@ -153,7 +153,10 @@ def routes(reviewer):
 
     @router.post("/cases/{key}/advice")
     def suggest(
-        key: Key, body: Confirm, strategy: Literal["rules", "grpo"] = "rules", actor: str = Depends(analyst)
+        key: Key,
+        body: Confirm,
+        strategy: Literal["rules", "grpo"] = advice.DEFAULT_STRATEGY,
+        actor: str = Depends(analyst),
     ):
         with connect() as c:
             c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")

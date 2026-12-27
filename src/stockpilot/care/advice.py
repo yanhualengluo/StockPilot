@@ -1,4 +1,4 @@
-"""Preview the approval checks without locking stock. GRPO is an optional comparison."""
+"""Read-only GRPO suggestions with optional approval-rule checks."""
 
 import json
 import os
@@ -10,6 +10,8 @@ from . import cases
 from .catalog import day
 from .retrieval import rule
 from .simulation import ACTIONS, Episode, Task
+
+DEFAULT_STRATEGY = "grpo"
 
 
 @lru_cache(maxsize=1)
@@ -58,7 +60,7 @@ def advise(task):
     }
 
 
-def preview(c, key, revision, code, claimed, strategy="rules"):
+def preview(c, key, revision, code, claimed, strategy=DEFAULT_STRATEGY):
     ticket = cases.one(c, "cases", "id", key)
     if revision != ticket["revision"] or ticket["status"] not in ("clarify", "waiting", "manual", "review"):
         cases.conflict("工单已更新或已结束，请刷新后再核对")

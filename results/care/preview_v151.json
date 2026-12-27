@@ -1,0 +1,15 @@
+{
+  "version": "v1.5.1",
+  "scope": "Read-only advice selection on a local demo ticket with GRPO cache. No training or new accuracy evaluation.",
+  "default_source": "adapter",
+  "explicit_rule_source": "rules",
+  "case_unchanged": true,
+  "viewport_widths": [
+    320,
+    390,
+    768,
+    1360
+  ],
+  "test_suite_passed": 196,
+  "browser_flows_passed": 2
+}

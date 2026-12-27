@@ -20,8 +20,8 @@ def care(client, monkeypatch, tmp_path):
     reset()
 
 
-def suggest(client, ticket="CS-101", revision=1, code="P201", qty=1, *, grpo=True):
-    query = "?strategy=grpo" if grpo else ""
+def suggest(client, ticket="CS-101", revision=1, code="P201", qty=1, *, strategy=None):
+    query = f"?strategy={strategy}" if strategy else ""
     return client.post(
         f"/api/care/cases/{ticket}/advice{query}", json={"revision": revision, "code": code, "claimed": qty}
     )
@@ -37,6 +37,7 @@ def test_read_only_advice_matches_current_order_and_revision(care):
 
     before = snapshot()
     result = suggest(care, code="P203", qty=2).json()
+    assert result == suggest(care, code="P203", qty=2, strategy="grpo").json()
     assert result["source"] == "export" and result["recommendation"] == "申请补2件" and not result["blocked"]
     assert result["steps"] == ["查分包", "查清单", "查已补数量", "查期限与库存"]
     assert suggest(care, "CS-103", 2, "P202").json()["recommendation"] == "等到货"
@@ -47,11 +48,11 @@ def test_read_only_advice_matches_current_order_and_revision(care):
     assert suggest(care, code="P101").status_code == 422
     assert suggest(care, code="P203", qty=3).status_code == 422
     assert suggest(care, "EX-001", 1, "D101").status_code == 409
-    assert suggest(care, code="P203", qty=3, grpo=False).json()["recommendation"] == "申请补3件"
-    assert suggest(care, code="P203", qty=5, grpo=False).status_code == 422
-    assert suggest(care, revision=2, grpo=False).status_code == 409
-    assert suggest(care, "CS-103", 2, "P202", grpo=False).json()["recommendation"] == "等到货"
-    assert suggest(care, "CS-104", 2, "P203", grpo=False).json()["recommendation"] == "转人工"
+    assert suggest(care, code="P203", qty=3, strategy="rules").json()["recommendation"] == "申请补3件"
+    assert suggest(care, code="P203", qty=5, strategy="rules").status_code == 422
+    assert suggest(care, revision=2, strategy="rules").status_code == 409
+    assert suggest(care, "CS-103", 2, "P202", strategy="rules").json()["recommendation"] == "等到货"
+    assert suggest(care, "CS-104", 2, "P203", strategy="rules").json()["recommendation"] == "转人工"
     assert before == snapshot()
 
 
@@ -60,10 +61,22 @@ def test_wrong_rl_suggestion_is_not_forwarded(care, monkeypatch):
         c.execute("UPDATE care.stock SET available=0 WHERE code='P201'")
     assert suggest(care).json()["recommendation"] == "转人工"
     monkeypatch.setattr(advice, "policy", lambda: ("adapter", lambda observation, legal: 8))
-    assert suggest(care, grpo=False).json()["source"] == "rules"
+    assert suggest(care, strategy="rules").json()["source"] == "rules"
     result = suggest(care).json()
     assert result["blocked"] and result["recommendation"] == "转人工"
     assert care.get("/api/care/cases/CS-101").json()["status"] == "clarify"
+
+
+def test_default_grpo_failure_is_visible_and_rules_stay_opt_in(care, monkeypatch):
+    def unavailable():
+        raise ValueError("invalid policy cache")
+
+    monkeypatch.setattr(advice, "policy", unavailable)
+    result = suggest(care).json()
+    assert result["source"] == "unavailable" and result["blocked"]
+    assert result["recommendation"] == "转人工"
+    assert suggest(care, strategy="rules").json()["source"] == "rules"
+    assert suggest(care, strategy="other").status_code == 422
 
 
 def test_policy_export_guards_all_supported_inputs(care, monkeypatch):

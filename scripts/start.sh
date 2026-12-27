@@ -16,7 +16,7 @@ if [[ "${WMS_DEMO:-0}" == 1 ]]; then
     set +a
 fi
 extras=(--extra local)
-if [[ "${RETRIEVAL:-bm25}" == hybrid ]]; then extras+=(--extra rag); fi
+if [[ "${RETRIEVAL:-bm25}" == hybrid || "${CARE_RETRIEVAL:-bm25}" == hybrid ]]; then extras+=(--extra rag); fi
 uv sync --frozen --python 3.12 "${extras[@]}"
 if [[ ! -f src/stockpilot/static/index.html || frontend/index.html -nt src/stockpilot/static/index.html ]] || find frontend/src -type f -newer src/stockpilot/static/index.html -print -quit | grep -q .; then
     (cd frontend && npm ci && npm run build)

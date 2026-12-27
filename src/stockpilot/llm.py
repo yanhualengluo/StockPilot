@@ -8,13 +8,13 @@ from .observability import generation, traced
 
 
 @traced("qwen", "generation")
-def complete(msgs, functions=None, model=None, *, choices=None):
+def complete(msgs, functions=None, model=None, *, choices=None, usage=None, max_tokens=300):
     name = model or os.getenv("LLM_MODEL", "stockpilot")
     payload = {
         "model": name,
         "messages": msgs,
         "temperature": 0,
-        "max_tokens": 300,
+        "max_tokens": max_tokens,
         "chat_template_kwargs": {"enable_thinking": False},
     }
     if choices:
@@ -28,6 +28,9 @@ def complete(msgs, functions=None, model=None, *, choices=None):
         response.raise_for_status()
     result = response.json()
     generation(name, result.get("usage", {}))
+    if usage is not None:
+        for key in ("prompt_tokens", "completion_tokens"):
+            usage[key] = usage.get(key, 0) + result.get("usage", {}).get(key, 0)
     reply = result["choices"][0]["message"]
     if functions:
         calls = reply.get("tool_calls") or []

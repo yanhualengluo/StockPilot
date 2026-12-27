@@ -290,3 +290,44 @@ def test_care_ui(workbench):
         expect(page.get_by_role("button", name="库存总览", exact=True)).to_be_visible()
         assert not errors
         b.close()
+
+
+def test_diagnosis_ui(workbench):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 1360, "height": 1020})
+        page.set_default_timeout(18000)
+        errors = []
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.on("response", lambda r: errors.append(r.status) if r.status >= 400 else None)
+        page.goto(workbench)
+        page.get_by_label("订单商品").select_option("SO-1001-1")
+
+        def click(label):
+            page.get_by_role("button", name=label, exact=True).click()
+
+        click("柜门不齐，合页是不是发错了？")
+        click("开始排查")
+        expect(page.locator(".cs-citation")).to_contain_text("第 9 页", timeout=18000)
+        page.locator(".cs-citation summary").click()
+        expect(page.locator(".cs-citation blockquote")).to_contain_text("底座")
+        page.reload()
+        expect(page.locator(".cs-citation")).to_contain_text("第 9 页")
+        for width in (320, 390, 768, 1360):
+            page.set_viewport_size({"width": width, "height": 1060})
+            assert page.evaluate("document.documentElement.scrollWidth") <= width
+            if width in (390, 1360):
+                page.screenshot(path=f".runtime/diagnosis-{width}.png", full_page=True)
+        click("清空对话")
+        page.get_by_label("客户描述").fill("缺了挂衣杆")
+        click("开始排查")
+        expect(page.locator(".cs-diagnosis")).to_contain_text("待补充", timeout=18000)
+        page.get_by_label("补充或更正").fill("右侧的")
+        click("继续排查")
+        expect(page.locator(".cs-diagnosis")).to_contain_text("P202", timeout=18000)
+        click("转缺件工单")
+        page.locator(".cs-prior > summary").click()
+        expect(page.locator(".cs-prior")).to_contain_text("P202")
+        expect(page.get_by_role("button", name="核实并申请补发")).to_be_disabled()
+        assert not errors, errors
+        browser.close()

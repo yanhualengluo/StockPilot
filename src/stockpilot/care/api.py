@@ -1,3 +1,4 @@
+import base64
 import os
 from typing import Annotated, Literal
 
@@ -7,14 +8,31 @@ from psycopg.errors import UniqueViolation
 from pydantic import Field
 
 from .. import identity
-from . import advice, cases, history, logistics
+from .. import inference as ml_runtime
+from . import advice, cases, consult, history, logistics
 from .analysis import Plan, analyze
 from .catalog import Body, Intake, Key, Qty, day, demo, ingest
 from .retrieval import model_name
 from .storage import connect
 
 
+class Turn(Body):
+    turn: int = Field(ge=0, strict=True)
+    message: str = Field(min_length=1, max_length=350)
+    reset: bool = Field(default=False, strict=True)
+
+
+class Photo(Body):
+    image: str = Field(min_length=12, max_length=2_800_000)
+
+
+class Reference(Body):
+    key: Key
+    turn: int = Field(ge=1, strict=True)
+
+
 class Open(Body):
+    consultation: Reference | None = None
     ref: Key
     issue: Literal["missing", "wrong"]
     problem: str = Field(min_length=1, max_length=350)
@@ -68,6 +86,33 @@ def routes(reviewer):
             ready = False
         return {"model": name, "available": ready}
 
+    @router.post("/photo")
+    def photo(body: Photo, actor: str = Depends(analyst)):
+        if not os.getenv("CARE_VISION_MODEL"):
+            raise HTTPException(503, "未配置本地视觉模型，请手动填写标签信息")
+        data = base64.b64decode(body.image, validate=True)
+        if not (
+            data.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n"))
+            or (data.startswith(b"RIFF") and data[8:12] == b"WEBP")
+        ):
+            raise ValueError("只支持 JPEG、PNG 和 WebP 静态图片")
+        try:
+            return {"observation": ml_runtime.ml("describe", image=body.image)[:350]}
+        except (RuntimeError, OSError, ValueError):
+            raise HTTPException(422, "未能识别图片，请检查格式或手动核对标签") from None
+
+    @router.get("/lines/{ref}/consult/{key}")
+    def consultation(ref: Key, key: Key, actor: str = Depends(analyst)):
+        return consult.read(ref, actor, key)
+
+    @router.post("/lines/{ref}/consult/{key}")
+    async def diagnose(ref: Key, key: Key, body: Turn, actor: str = Depends(analyst)):
+        return await consult.ask(session=consult.thread_id(ref, actor, key), ref=ref, **body.model_dump())
+
+    @router.post("/lines/{ref}/consult/{key}/clear")
+    def clear(ref: Key, key: Key, actor: str = Depends(analyst)):
+        return consult.discard(consult.thread_id(ref, actor, key))
+
     @router.get("/history")
     def history_overview(actor: str = Depends(analyst)):
         with connect() as c:
@@ -116,6 +161,7 @@ def routes(reviewer):
                 "today": day(),
                 "demo": demo(),
                 "model": model_name(),
+                "vision": bool(os.getenv("CARE_VISION_MODEL")),
                 "roles": sorted(req.state.roles),
                 "review": bool(os.getenv("REVIEW_KEY")) or identity.enabled(),
             }
@@ -128,7 +174,7 @@ def routes(reviewer):
             with connect() as c:
                 return ingest(c, body)
         except UniqueViolation:
-            cases.conflict("订单、商品版本或初始库存已存在，未重复导入")
+            cases.conflict("订单、手册章节、商品版本或初始库存已存在，未重复导入")
 
     @router.get("/lines/{ref}")
     def order(ref: Key):
@@ -144,7 +190,16 @@ def routes(reviewer):
     def create(
         body: Open, idempotency_key: Annotated[Key | None, Header()] = None, actor: str = Depends(analyst)
     ):
-        return cases.open_case(**body.model_dump(), actor=actor, key=idempotency_key)
+        note = (
+            consult.for_case(body.ref, actor, **body.consultation.model_dump()) if body.consultation else None
+        )
+        if note and (
+            note["status"] != "candidate" or note.get("issue") != body.issue or note["query"] != body.problem
+        ):
+            cases.conflict("请按已核实的诊断信息建单，或重新手动填写")
+        return cases.open_case(
+            **body.model_dump(exclude={"consultation"}), actor=actor, key=idempotency_key, consultation=note
+        )
 
     @router.get("/cases/{key}")
     def detail(key: Key):

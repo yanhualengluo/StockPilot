@@ -76,22 +76,8 @@ def retrieve(question, for_transfer=False):
         return {"day": day, "version": None, "hits": [], "mode": "none"}
     docs = clauses(policy)
     texts = tuple(d["title"] + " " + d["text"] for d in docs)
-    bm = lexical(question, texts)
     n = 3
-    ranks = {"bm25": bm[:n]}
-    if mode() == "hybrid":
-        with _guard:
-            name = index(texts)
-            res = client().search(name, ml("embed", texts=[question]), limit=n, consistency_level="Strong")[0]
-        ranks["dense"] = [int(x["id"]) for x in res]
-    scores = {}
-    for order in ranks.values():
-        for pos, i in enumerate(order, 1):
-            scores[i] = scores.get(i, 0) + 1 / (60 + pos)
-    candidates = sorted(scores, key=lambda i: -scores[i])
-    if "dense" in ranks:
-        values = ml("embed", texts=[texts[i] for i in candidates], query=question)
-        candidates = [i for _, i in sorted(zip(values, candidates), reverse=True)]
+    candidates, ranks = rank_documents(question, texts, hybrid=mode() == "hybrid", depth=n)
     # Transfer requests retrieve any missing mandatory clauses separately.
     candidates = candidates[: 2 if for_transfer else n]
     return {
@@ -102,3 +88,28 @@ def retrieve(question, for_transfer=False):
         "hits": [docs[i] for i in candidates],
         "recall": {k: [docs[i]["section"] for i in v] for k, v in ranks.items()},
     }
+
+
+def rank_documents(question, texts, *, hybrid, depth, rerank_limit=None, min_logit=None):
+    bm = lexical(question, texts)
+    n = depth
+    ranks = {"bm25": bm[:n]}
+    if hybrid:
+        with _guard:
+            name = index(texts)
+            res = client().search(name, ml("embed", texts=[question]), limit=n, consistency_level="Strong")[0]
+        ranks["dense"] = [int(x["id"]) for x in res]
+    scores = {}
+    for order in ranks.values():
+        for pos, i in enumerate(order, 1):
+            scores[i] = scores.get(i, 0) + 1 / (60 + pos)
+    candidates = sorted(scores, key=lambda i: -scores[i])
+    if "dense" in ranks:
+        candidates = candidates[:rerank_limit]
+        values = ml("embed", texts=[texts[i] for i in candidates], query=question)
+        candidates = [
+            i
+            for score, i in sorted(zip(values, candidates, strict=True), reverse=True)
+            if min_logit is None or score >= min_logit
+        ]
+    return candidates, ranks

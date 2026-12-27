@@ -76,7 +76,18 @@ class Rule(Body):
     days: int = Field(ge=0, le=3650, strict=True)
 
 
+class Guide(Body):
+    model: Key
+    edition: Key
+    source: Name
+    page: int = Field(ge=1, le=10000, strict=True)
+    section: Name
+    title: str = Field(min_length=1, max_length=100)
+    body: str = Field(min_length=1, max_length=500)
+
+
 class Intake(Body):
+    guides: list[Guide] = Field(default_factory=list, max_length=500)
     products: list[Product] = Field(default_factory=list, max_length=100)
     lines: list[Line] = Field(default_factory=list, max_length=500)
     policies: list[Rule] = Field(default_factory=list, max_length=50)
@@ -137,6 +148,16 @@ def ingest(c, data: Intake):
                     "VALUES (%s,%s,%s,%s,%s)",
                     (stock.warehouse, p.code, stock.available, stock.unit_fen, stock.freight_fen),
                 )
+    for guide in data.guides:
+        if not c.execute(
+            "SELECT 1 FROM care.products WHERE model=%s AND edition=%s", (guide.model, guide.edition)
+        ).fetchone():
+            raise ValueError("资料须绑定已有的型号和版本")
+        c.execute(
+            """INSERT INTO care.guides(model,edition,source,page,section,title,body)
+                     VALUES (%(model)s,%(edition)s,%(source)s,%(page)s,%(section)s,%(title)s,%(body)s)""",
+            guide.model_dump(),
+        )
     for line in data.lines:
         boxes = [p.box for p in line.parcels]
         unique(boxes)
@@ -155,7 +176,12 @@ def ingest(c, data: Intake):
             c.execute(
                 "INSERT INTO care.parcels VALUES (%s,%s,%s,%s)", (line.ref, p.box, p.tracking, p.delivered)
             )
-    return {"products": len(data.products), "lines": len(data.lines), "policies": len(data.policies)}
+    return {
+        **({"guides": len(data.guides)} if data.guides else {}),
+        "products": len(data.products),
+        "lines": len(data.lines),
+        "policies": len(data.policies),
+    }
 
 
 def demo():
@@ -174,6 +200,10 @@ def init():
             from .fixtures import seed
 
             seed(c)
+        elif demo() and c.execute("SELECT 1 FROM care.policy WHERE version='DEMO-1'").fetchone():
+            from .fixtures import sample_guides
+
+            sample_guides(c)
 
         if (source := os.getenv("CARE_OLIST_DIR")) and not c.execute(
             "SELECT 1 FROM care.olist LIMIT 1"

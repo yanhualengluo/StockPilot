@@ -51,6 +51,14 @@ def normalize(text):
     return unicodedata.normalize("NFKC", text).casefold().strip()
 
 
+def remove_product_label(text, line):
+    # OCR may include the furniture identifier beside the component number.
+    for field in ("model", "edition"):
+        label = re.escape(line[field])
+        text = re.sub(rf"(?<![a-z0-9_-]){label}(?![a-z0-9_-])", " ", text, flags=re.IGNORECASE)
+    return text
+
+
 def requested_part(text, issue):
     # Keep the expected part separate from what was actually shipped.
     if issue == "wrong":
@@ -107,7 +115,7 @@ def result(method, parts, code=None):
     return {"method": method, "code": code, "candidates": [p["code"] for p in parts]}
 
 
-def match(text, options, issue="missing"):
+def match(text, options, issue="missing", *, use_model=True):
     text = requested_part(normalize(text), issue)
     if not text or not options:
         return result("请核实应补配件", options)
@@ -158,7 +166,7 @@ def match(text, options, issue="missing"):
     if len(candidates) > 6:
         texts = [" ".join([p["name"], *p["aliases"], p["instruction"]]) for p in candidates]
         candidates = [candidates[i] for i in lexical(text, texts)[:6]]
-    if not model_name() or not candidates:
+    if not use_model or not model_name() or not candidates:
         return result("按说明书核对", candidates)
     try:
         code = select_candidate(text, candidates)

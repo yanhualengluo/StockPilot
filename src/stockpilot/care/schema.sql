@@ -101,3 +101,16 @@ ALTER TABLE care.replacements ADD COLUMN IF NOT EXISTS dispatched_on date;
 CREATE TABLE IF NOT EXISTS care.carrier_events (
   id text PRIMARY KEY,payload jsonb NOT NULL,actor text NOT NULL,created timestamptz NOT NULL DEFAULT now()
 );
+
+-- A reviewed section belongs to just one edition. Imports never replace cited text.
+CREATE TABLE IF NOT EXISTS care.guides (
+  model text, edition text, source text, page integer CHECK(page>0), section text,
+  title text NOT NULL, body text NOT NULL,
+  PRIMARY KEY(model,edition,source,page,section),
+  FOREIGN KEY(model,edition) REFERENCES care.products
+);
+CREATE TABLE IF NOT EXISTS care.arrival_watch (
+  thread text PRIMARY KEY, ref text NOT NULL REFERENCES care.lines,
+  retry_after timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS care_watch_due ON care.arrival_watch(retry_after);

@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import db, graph, identity, operations, policy, replenishment, runtime, search, streaming, wms
 from .care import api as care
-from .care import catalog
+from .care import catalog, consult
 from .care.storage import managed_connections
 from .mcp_service import sidecar
 from .observability import event
@@ -76,14 +76,16 @@ async def lifespan(app):
     await asyncio.to_thread(catalog.init)
     await asyncio.to_thread(operations.rank_shortages)
     async with sidecar():
-        task = asyncio.create_task(operations.worker())
-        try:
-            with managed_connections():
+        with managed_connections():
+            tasks = [asyncio.create_task(fn()) for fn in (operations.worker, consult.worker)]
+            try:
                 yield
-        finally:
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
+            finally:
+                for task in tasks:
+                    task.cancel()
+                for task in tasks:
+                    with suppress(asyncio.CancelledError):
+                        await task
 
 
 app = FastAPI(title="StockPilot · 家具售后与库存", lifespan=lifespan)

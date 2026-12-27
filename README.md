@@ -2,7 +2,13 @@
 
 [售后工作台](http://127.0.0.1:8098/)按订单版本核对配件、分包和历史补发，审批后分配库存。发货和签收支持人工登记或通过 `POST /api/care/logistics` 接收物流事件。[质量分析](http://127.0.0.1:8098/#care-analysis)可查询「近 30 天各仓库缺件投诉率」，追问「按型号呢」，查看口径、SQL 和关联工单。支持日趋势、周趋势、上个自然月、升降幅排序以及总成本与平均成本。
 
-本地演示可选 SO-1001-1，输入「少了一根挂衣杆」。外部数据库默认不生成售后样例，通过 `POST /api/care/intake` 导入商品、装箱清单、初始库存、政策和订单。首次使用空库演示可设置 `CARE_DEMO=1`。系统先核对应发配件的编号、名称和规格。装箱清单可选填 `spec` 中的长度 `length_mm`、方位 `side`、柜格 `compartment` 和螺纹 `thread`。剩余候选超过 6 件时才用 BM25 缩小范围。配置支持 `structured_outputs.choice` 的本地 vLLM 后，模型可在候选编号中选择或放弃。
+在「智能排查」选择 SO-1001-1，输入「柜门不齐，合页是不是发错了？」可核对手册版本、页码和原文。改问「缺一根挂衣杆」，再补充「右侧的」可转缺件工单。SO-1002-1 的短杆在 B 箱，登记全部签收后会恢复等待中的诊断。对话按客服和订单商品隔离，保留最近六轮展示记录，清空会删除该会话的检查点。诊断只读业务数据，补发需要另行确认和审批。
+
+配置 `LLM_URL`、`CARE_MODEL` 后，由模型在 LangGraph 上选择只读工具和可引用片段。默认使用 BM25，未配置模型时按规则排查。可通过 `CARE_RETRIEVAL=hybrid` 配合 rag 依赖、本地 BGE-M3、Milvus 和 BGE 重排模型启用混合检索。运行 `.venv/bin/python evals/care_diagnosis.py --out diagnosis.json` 可复测[三组对照](results/care/diagnosis_v16.json)，需本地推理服务和两套检索环境。题目、手册与订单均为演示样例。
+
+有权使用的 PDF 可用 `uv run --no-sync --with 'pypdfium2>=5,<6' --with 'Pillow>=11' python scripts/read_manual.py guide.pdf --model WD-01 --edition V2 --source 安装手册` 转为分段草稿。校对后移除 `review_required`，通过下方导入接口提交 `guides`。可指定 `CARE_VISION_MODEL` 为本机 Qwen2.5-VL 权重目录，`ML_PYTHON` 指向安装 PyTorch、Transformers 4.57、Pillow 和 torchvision 的环境。此时脚本支持 `--vision`，客服界面也可识别照片。原图不存入对话，核实并加入描述的文字会随对话保存。
+
+外部数据库默认不生成售后样例，通过 `POST /api/care/intake` 导入商品、装箱清单、初始库存、政策和订单。首次使用空库演示可设置 `CARE_DEMO=1`。系统先核对应发配件的编号、名称和规格。装箱清单可选填 `spec` 中的长度 `length_mm`、方位 `side`、柜格 `compartment` 和螺纹 `thread`。剩余候选超过 6 件时才用 BM25 缩小范围。配置支持 `structured_outputs.choice` 的本地 vLLM 后，模型可在候选编号中选择或放弃。
 
 将 `CARE_OLIST_DIR` 指向 Olist 的原始 CSV 目录，首次启动后可在[历史回放](http://127.0.0.1:8098/#care-history)核对配送时间。历史订单只读，不参与售后统计。已准备 vLLM 和本地 Qwen3-4B 权重时，可用 `./scripts/start.sh --care` 启动模型辅助识别，候选配件需要人工确认。
 
@@ -16,7 +22,7 @@
 - **调拨流程**　LangGraph 并行查询库存和制度，再根据安全库存、在途数量和单笔限额计算方案。审批时重新检查库存版本。
 - **模型训练**　支持 Qwen3 LoRA 微调、规划器监督训练、终局 GRPO 和分阶段训练。
 
-**v1.5.1** · [版本记录](CHANGELOG.md)
+**v1.6.0** · [版本记录](CHANGELOG.md)
 
 ## 快速启动
 

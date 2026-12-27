@@ -7,7 +7,7 @@ from psycopg.types.json import Jsonb
 
 from .. import identity
 from .catalog import day
-from .retrieval import match, parts, rule
+from .retrieval import match, parts, remove_product_label, rule
 from .storage import connect
 
 
@@ -59,7 +59,7 @@ def audit(c, key, actor):
     )
 
 
-def open_case(ref, problem, issue, actor, key=None):
+def open_case(ref, problem, issue, actor, key=None, *, consultation=None):
     key = key or uuid4().hex
 
     def previous(c):
@@ -77,9 +77,13 @@ def open_case(ref, problem, issue, actor, key=None):
     with connect() as c:
         if result := previous(c):
             return result
-        options = parts(c, one(c, "lines", "ref", ref))
+        line = one(c, "lines", "ref", ref)
+        options = parts(c, line)
     # Do not hold a transaction during inference.
-    suggestion = match(problem, options, issue=issue)
+    query = remove_product_label(problem, line) if consultation else problem
+    suggestion = match(query, options, issue=issue)
+    if consultation:
+        suggestion["consultation"] = consultation
     with connect() as c:
         inserted = c.execute(
             """INSERT INTO care.cases

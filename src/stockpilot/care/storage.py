@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 
+from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
@@ -31,3 +32,9 @@ def managed_connections():
 
 def connect():
     return _pool.connection() if _pool is not None else db.connect()
+
+
+def checkpoints():
+    if _pool is None:
+        raise RuntimeError("售后连接池未启动")
+    return PostgresSaver(_pool)

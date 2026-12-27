@@ -776,3 +776,127 @@ div.cs-rank {
   padding: 6px 0;
   border-bottom: 1px solid var(--edge);
 }
+.cs-method {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cs-method button {
+  padding: 0 clamp(8px, 1.6vw, 22px);
+}
+.cs-diagnosis,
+.cs-photo {
+  padding: 16px 18px;
+  margin: 10px 0 18px;
+  border: 1px solid #d4e8e2;
+  background: #f2f9f7;
+  border-radius: 10px;
+}
+.cs-diagnosis p,
+.cs-photo p {
+  color: #294e4b;
+  white-space: pre-line;
+  line-height: 1.8;
+  margin: 7px 0 9px;
+}
+.cs-diagnosis b,
+.cs-consult strong,
+.cs-photo b {
+  font-size: 14px;
+}
+.cs-consult label {
+  margin-top: 16px;
+}
+.cs-consult .cs-controls {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.cs-consult .cs-controls + label {
+  margin-top: 24px;
+}
+.cs-consult input[hidden] {
+  display: none;
+}
+.cs-consult [role='alert'] {
+  color: #994022;
+}
+.cs-trace,
+.cs-prior,
+.cs-citation {
+  font-size: 12px;
+  color: #4e6b68;
+  margin-top: 10px;
+}
+.cs-trace summary,
+.cs-citation summary,
+.cs-prior summary {
+  cursor: pointer;
+  line-height: 1.65;
+}
+.cs-citation summary {
+  color: var(--primary);
+  font-weight: 600;
+}
+.cs-citation summary svg {
+  vertical-align: middle;
+}
+.cs-citation b {
+  display: block;
+  margin-top: 10px;
+}
+.cs-citation blockquote {
+  border-left: 2px solid #99c8b8;
+  margin: 7px 0;
+  padding: 2px 12px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.cs-trace div {
+  margin: 8px 0;
+  padding: 6px 9px;
+  border-left: 2px solid var(--edge);
+}
+.cs-trace small {
+  display: block;
+  margin-top: 5px;
+}
+.cs-last {
+  padding-top: 12px;
+  gap: 8px;
+  align-items: flex-start;
+}
+.cs-last button {
+  flex: none;
+}
+.cs-quick {
+  border-top: 1px solid #edf1f1;
+  margin-top: 18px;
+  padding-top: 14px;
+}
+@media (max-width: 480px) {
+  .cs-method button {
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  .cs-diagnosis,
+  .cs-photo {
+    padding: 12px;
+  }
+  .cs-method {
+    gap: 6px;
+  }
+  .cs-tabs a {
+    font-size: 12px;
+  }
+  .cs-tabs a svg {
+    display: none;
+  }
+}
+.cs-packages > summary {
+  color: #496e69;
+  font-size: 12px;
+  cursor: pointer;
+  margin-top: 10px;
+}
+.cs-packages > summary[hidden] {
+  display: none;
+}

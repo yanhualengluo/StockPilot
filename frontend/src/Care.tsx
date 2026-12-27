@@ -27,6 +27,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { api, makeId, time } from './model'
 import { OrderHistory } from './OrderHistory'
 import { CareAdvice } from './CareAdvice'
+import { CareConsult, ConsultationResult, type ResponseItem } from './CareConsult'
 import './care.css'
 
 type Line = {
@@ -72,13 +73,14 @@ type Data = {
   model?: string
   review: boolean
   demo: boolean
+  vision: boolean
 }
 type Ticket = Row & {
   order: Order
   reason: string
   revision: number
   claimed?: number
-  suggestion: { candidates?: string[]; method?: string; code?: string }
+  suggestion: { consultation?: ResponseItem; candidates?: string[]; method?: string; code?: string }
   proposal?: {
     warehouse: string
     available: number
@@ -281,7 +283,7 @@ export function Care({ hash }: { hash: string }) {
                     ? 'Olist 历史订单与模拟分箱核查'
                     : analysis
                       ? '按订单全部签收日统计，可追溯到原始工单。'
-                      : '家具配件 · 缺件与错件处理'}
+                      : '家具售后 · 安装排查与配件补发'}
                   {!historical && <span className="cs-date">{data.today}</span>}
                   {!historical && data.model && (
                     <span className={inference?.available ? 'cs-ready' : ''}>
@@ -415,12 +417,16 @@ type FormProps = {
   reset: () => void
 }
 function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps) {
-  const [ref, setRef] = useState(data.orders[0]?.ref || ''),
+  const [ref, setRef] = useState(
+      data.orders.find((o) => o.ref === sessionStorage.getItem('care-active-line'))?.ref ||
+        data.orders[0]?.ref ||
+        '',
+    ),
     [custom, setCustom] = useState(''),
     [ticket, setTicket] = useState<Ticket>(),
     [line, setLine] = useState<Order>(),
     [text, describe] = useState(''),
-    [issue, type] = useState('missing'),
+    [issue, type] = useState('diagnose'),
     [code, select] = useState(''),
     [count, qty] = useState(1),
     [tracking, waybill] = useState(''),
@@ -460,12 +466,20 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
       active = false
     }
   }, [id, ref])
-  function create() {
-    const payload = { ref, issue, problem: text }
+  function create(from?: { item: ResponseItem; key: string; turn: number }) {
+    const payload = from
+      ? {
+          ref,
+          issue: from.item.issue,
+          problem: from.item.query,
+          consultation: { key: from.key, turn: from.turn },
+        }
+      : { ref, issue, problem: text }
     if (JSON.stringify(payload) !== request.current.payload)
       request.current = { payload: JSON.stringify(payload), key: makeId() }
     run(async () => {
       const t = await api<Ticket>('care/cases', payload, request.current.key)
+      if (from) sessionStorage.removeItem('care-session-' + ref)
       reset()
       open(t.id)
     })
@@ -495,7 +509,8 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
     setLine(undefined)
     setRef(value)
     describe('')
-    type('missing')
+    type('diagnose')
+    sessionStorage.setItem('care-active-line', value)
   }
   const p = ticket?.proposal,
     r = ticket?.replacement
@@ -505,6 +520,23 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
     line?.category === '书桌'
       ? ['桌脚只收到三根', '连接件尺寸不符']
       : ['挂衣服的铁棍少了一根', '少了两颗固定螺丝']
+  const quickExamples = data.demo && (
+    <div className={'cs-examples' + (issue === 'diagnose' ? ' cs-quick' : '')}>
+      <small>{issue === 'diagnose' ? '直接建单试填' : '试填'}</small>
+      {examples.map((e) => (
+        <button
+          key={e}
+          onClick={() => {
+            describe(e)
+            type(e.includes('不符') ? 'wrong' : 'missing')
+          }}
+        >
+          {e}
+        </button>
+      ))}
+    </div>
+  )
+  const diagnosing = !ticket && issue === 'diagnose'
   const current = ticket?.status || ''
   const confirmable = ['waiting', 'manual', 'clarify'].includes(current)
   return (
@@ -562,65 +594,78 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
         )}
         {line && (
           <>
-            <div className="cs-block">
-              <div className="cs-product">
-                <div className="cs-flex">
-                  <i>
-                    <Package />
-                  </i>
-                  <div>
-                    <b>
-                      {line.name} × {line.units}
-                    </b>
-                    <small>
-                      {line.ref}　·　{line.model} {line.edition}　·　{line.warehouse}
-                    </small>
-                  </div>
-                </div>
-                <div className="cs-boxes">
-                  {line.parcels.map((b) => (
-                    <div key={b.box}>
-                      <PackageCheck />
-                      <b>{b.box} 箱</b>
-                      <span>{b.tracking}</span>
-                      {b.delivered ? (
-                        <em>已签收 · {b.delivered}</em>
-                      ) : (
-                        <>
-                          <em className="cs-transit">运输中</em>
-                          <button className="link" onClick={() => sign(b.box)}>
-                            登记签收
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                {line.policy && (
-                  <small>
-                    全部签收后 {line.policy.days} 天内可申请补发 · {line.policy.version}
-                  </small>
-                )}
-              </div>
-            </div>
-            {line.history.some((row) => row.id !== id) && (
+            <details
+              key={line.ref + String(diagnosing)}
+              className="cs-packages"
+              open={!diagnosing || !line.delivered}
+            >
+              <summary className="cs-block" hidden={!diagnosing}>
+                {line.warehouse} · {line.parcels.length} 箱 · {line.delivered ? '已全部签收' : '部分包裹在途'}
+                {' · 查看包裹与历史工单'}
+              </summary>
               <div className="cs-block">
-                <label>同一商品的其他工单</label>
-                {line.history
-                  .filter((row) => row.id !== id)
-                  .map((o) => (
-                    <button key={o.id} className="cs-history" onClick={() => open(o.id)}>
-                      {o.code || o.id.slice(0, 8)}
-                      {o.qty ? ' × ' + o.qty : ''} {o.tracking} · {names[o.status]}
-                      <ChevronRight />
-                    </button>
-                  ))}
+                <div className="cs-product">
+                  <div className="cs-flex">
+                    <i>
+                      <Package />
+                    </i>
+                    <div>
+                      <b>
+                        {line.name} × {line.units}
+                      </b>
+                      <small>
+                        {line.ref}　·　{line.model} {line.edition}　·　{line.warehouse}
+                      </small>
+                    </div>
+                  </div>
+                  <div className="cs-boxes">
+                    {line.parcels.map((b) => (
+                      <div key={b.box}>
+                        <PackageCheck />
+                        <b>{b.box} 箱</b>
+                        <span>{b.tracking}</span>
+                        {b.delivered ? (
+                          <em>已签收 · {b.delivered}</em>
+                        ) : (
+                          <>
+                            <em className="cs-transit">运输中</em>
+                            <button className="link" onClick={() => sign(b.box)}>
+                              登记签收
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {line.policy && (
+                    <small>
+                      全部签收后 {line.policy.days} 天内可申请补发 · {line.policy.version}
+                    </small>
+                  )}
+                </div>
               </div>
-            )}
+              {line.history.some((row) => row.id !== id) && (
+                <div className="cs-block">
+                  <label>同一商品的其他工单</label>
+                  {line.history
+                    .filter((row) => row.id !== id)
+                    .map((o) => (
+                      <button key={o.id} className="cs-history" onClick={() => open(o.id)}>
+                        {o.code || o.id.slice(0, 8)}
+                        {o.qty ? ' × ' + o.qty : ''} {o.tracking} · {names[o.status]}
+                        <ChevronRight />
+                      </button>
+                    ))}
+                </div>
+              )}
+            </details>
             {!ticket ? (
               <div className="cs-block">
-                <label>问题类型</label>
-                <div className="cs-switch">
+                <label>处理方式</label>
+                <div className="cs-switch cs-method">
+                  <button onClick={() => type('diagnose')} aria-pressed={issue === 'diagnose'}>
+                    智能排查
+                  </button>
                   <button onClick={() => type('missing')} aria-pressed={issue === 'missing'}>
                     缺少配件
                   </button>
@@ -628,36 +673,44 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
                     配件错发
                   </button>
                 </div>
-                <label htmlFor="cs-text">客户描述</label>
-                <textarea
-                  id="cs-text"
-                  placeholder="描述缺少或收到错误的配件，可填写说明书编号、位置和尺寸。"
-                  value={text}
-                  maxLength={350}
-                  onChange={(e) => describe(e.target.value)}
-                />
-                {data.demo && (
-                  <div className="cs-examples">
-                    <small>试填</small>
-                    {examples.map((e) => (
-                      <button
-                        key={e}
-                        onClick={() => {
-                          describe(e)
-                          type(e.includes('不符') ? 'wrong' : 'missing')
-                        }}
-                      >
-                        {e}
+                {issue === 'diagnose' ? (
+                  <>
+                    <CareConsult
+                      key={line.ref}
+                      order={line.ref}
+                      vision={data.vision}
+                      busy={busy}
+                      run={run}
+                      example={
+                        data.demo
+                          ? line.category === '书桌'
+                            ? '桌子晃动，是桌脚不平吗？'
+                            : '柜门不齐，合页是不是发错了？'
+                          : ''
+                      }
+                      transfer={(item, key, turn) => create({ item, key, turn })}
+                    />
+                    {quickExamples}
+                  </>
+                ) : (
+                  <>
+                    <label htmlFor="cs-text">客户描述</label>
+                    <textarea
+                      id="cs-text"
+                      placeholder="描述缺少或收到错误的配件，可填写说明书编号、位置和尺寸。"
+                      value={text}
+                      maxLength={350}
+                      onChange={(e) => describe(e.target.value)}
+                    />
+                    {quickExamples}
+                    <div className="cs-controls">
+                      <button className="primary" disabled={!text.trim()} onClick={() => create()}>
+                        {busy ? '核对中…' : '创建并核对配件'}
+                        <ArrowRight />
                       </button>
-                    ))}
-                  </div>
+                    </div>
+                  </>
                 )}
-                <div className="cs-controls">
-                  <button className="primary" disabled={!text.trim()} onClick={create}>
-                    {busy ? '核对中…' : '创建并核对配件'}
-                    <ArrowRight />
-                  </button>
-                </div>
               </div>
             ) : (
               <>
@@ -666,6 +719,12 @@ function TicketForm({ data, id, run, busy, setError, review, reset }: FormProps)
                   <b>{ticket.problem}</b>
                   <p role="status">{ticket.reason}</p>
                 </div>
+                {ticket.suggestion.consultation && (
+                  <details className="cs-block cs-prior">
+                    <summary>建单前的排查记录</summary>
+                    <ConsultationResult item={ticket.suggestion.consultation} />
+                  </details>
+                )}
                 {(confirmable || current === 'review') && (
                   <CareAdvice
                     key={JSON.stringify([ticket.id, ticket.revision, code, count, line.delivered])}

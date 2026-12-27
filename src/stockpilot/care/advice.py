@@ -2,6 +2,7 @@
 
 import json
 import os
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 from zipfile import BadZipFile
@@ -39,7 +40,7 @@ def policy():
     return "adapter", predict
 
 
-def advise(task):
+def advise(task, read=None):
     source, actor = policy()
     episode = Episode(task)
     while not episode.done:
@@ -48,6 +49,8 @@ def advise(task):
             action = actor(state, episode.legal())
         else:
             action = ACTIONS.index(actor[state])
+        if read and action < 5 and action in episode.legal():
+            episode.task = read(action, episode.task)
         episode.step(action)
     steps = [ACTIONS[i] for i in episode.actions if i < 5]
     if not episode.success:
@@ -77,31 +80,48 @@ def preview(c, key, revision, code, claimed, strategy=DEFAULT_STRATEGY):
             "blocked": False,
             "reason": reason,
         }
-    line, part = cases.check_part(c, ref, code, claimed)
-    item = {"衣柜": "柜体", "柜体": "柜体", "书桌": "书桌"}.get(line["category"])
+    scope = c.execute(
+        """SELECT p.category, b.pieces*l.units AS maximum
+        FROM care.lines l JOIN care.products p USING(model,edition)
+        JOIN care.bom b USING(model,edition) WHERE l.ref=%s AND b.code=%s""",
+        (ref, code),
+    ).fetchone()
+    if not scope:
+        raise ValueError("配件不属于订单中的商品版本")
+    if not 1 <= claimed <= scope["maximum"]:
+        raise ValueError(f"请核实数量，该订单最多应有 {scope['maximum']} 件")
+    item = {"衣柜": "柜体", "柜体": "柜体", "书桌": "书桌"}.get(scope["category"])
     if not item or claimed > 2:
         raise ValueError("RL 仅支持衣柜、柜体或书桌累计申报 1 至 2 件")
-    signed = line["delivered"]
-    prior = cases.replaced(c, ref, code)
-    terms = rule(c, signed)
-    stock = c.execute(
-        "SELECT coalesce(max(available),0) AS n FROM care.stock WHERE code=%s", (code,)
-    ).fetchone()["n"]
-    allowed = bool(terms and 0 <= (day() - signed).days <= terms["days"])
-    # Counts above two have the same effect on any supported claim.
-    expected = part["expected"]
-    task = Task(
-        False,
-        bool(signed),
-        claimed,
-        expected if expected <= 2 else 4,
-        min(prior, 2),
-        allowed,
-        min(stock, 2),
-        item,
-    )
+    signed = None
+    prior = stock = 0
+    allowed = False
+
+    def read(action, task):
+        nonlocal signed, prior, stock, allowed
+        if action == 0:
+            signed = cases.one(c, "delivery", "ref", ref)["delivered"]
+            return replace(task, signed=bool(signed))
+        if action == 2:
+            # Authorization has already validated the purchased SKU and quantity.
+            expected = scope["maximum"]
+            return replace(task, expected=expected if expected <= 2 else 4)
+        if action == 3:
+            prior = cases.replaced(c, ref, code)
+            return replace(task, prior=min(prior, 2))
+        if action == 4:
+            date = signed or cases.one(c, "delivery", "ref", ref)["delivered"]
+            terms = rule(c, date)
+            allowed = bool(terms and 0 <= (day() - date).days <= terms["days"])
+            stock = c.execute(
+                "SELECT coalesce(max(available),0) AS n FROM care.stock WHERE code=%s", (code,)
+            ).fetchone()["n"]
+            return replace(task, stock=min(stock, 2), allowed=allowed)
+        raise ValueError("非法核查动作")
+
+    # Missing observations cannot pass Episode's required-read check.
     try:
-        result = advise(task)
+        result = advise(Task(False, False, claimed, 0, 0, False, 0, item), read)
     except (KeyError, ValueError, OSError, IndexError, ImportError, BadZipFile):
         return {
             "source": "unavailable",
